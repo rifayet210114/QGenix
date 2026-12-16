@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BrainCircuit, BarChart3, Clock } from 'lucide-react';
 import Card from '../components/Card';
 import ThemeToggle from '../components/ThemeToggle';
+import QGenixLogo from '../components/QGenixLogo';
 import AnimatedBackground from '../components/AnimatedBackground';
 import Footer from '../components/Footer';
 
@@ -17,10 +18,7 @@ export default function Landing() {
         {/* Header */}
         <header className="public-header landing-header">
           <div className="flex items-center gap-2">
-            <span className="landing-brand-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-              <BrainCircuit color="var(--accent-primary)" size={32} />
-            </span>
-            <h2 style={{ margin: 0, fontWeight: 700, letterSpacing: '-0.02em' }}>QGenix</h2>
+            <QGenixLogo height={40} className="landing-brand-logo" />
           </div>
           <div className="flex items-center gap-4" style={{ flexWrap: 'wrap', gap: '10px' }}>
             <ThemeToggle />

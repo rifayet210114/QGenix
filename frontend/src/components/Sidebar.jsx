@@ -14,8 +14,8 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-// BrainCircuit icon used for the QGenix logo mark
-import { BrainCircuit } from 'lucide-react';
+// Official QGenix logo component
+import QGenixLogo from './QGenixLogo';
 
 /**
  * Sidebar Component
@@ -47,13 +47,7 @@ export default function Sidebar({ links, role, isOpen, setIsOpen }) {
         onMouseLeave={e => e.currentTarget.style.opacity = '1'}
         title="Go to Home"
       >
-        {/* Gradient icon container — purple-to-blue gradient matches the QGenix brand palette */}
-        <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'linear-gradient(135deg, #8B5CF6, #3B82F6)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 15px rgba(139, 92, 246, 0.4)', flexShrink: 0 }}>
-          {/* BrainCircuit icon represents QGenix's AI-powered identity */}
-          <BrainCircuit size={20} color="white" />
-        </div>
-        {/* Brand name — heavy weight and tight letter-spacing for a modern look */}
-        <h3 className="sidebar-logo-text" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em' }}>QGenix</h3>
+        <QGenixLogo height={40} />
       </Link>
 
       {/* ==================== NAVIGATION LINKS ==================== */}

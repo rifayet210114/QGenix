@@ -38,30 +38,30 @@
 
 :root {
 
-  /* ----- Colour Palette: Dark Mode (CMSolutions Carbon Matte + Coral Orange) ----- */
+  /* ----- Colour Palette: Dark Mode (Midnight Sapphire Navy + Electric Sky Azure) ----- */
 
-  /* Primary background — deep matte obsidian charcoal */
-  --bg-primary: #121212;
-  /* Secondary background — matte graphite surface for cards and panels */
-  --bg-secondary: #1A1A1A;
-  /* Tertiary background — slightly lighter charcoal for nested rows and tabs */
-  --bg-tertiary: #232323;
+  /* Primary background — deep midnight navy canvas */
+  --bg-primary: #040B1A;
+  /* Secondary background — midnight sapphire surface for cards and panels */
+  --bg-secondary: #08152B;
+  /* Tertiary background — elevated slate-navy for nested rows, inputs and tabs */
+  --bg-tertiary: #0D1F3D;
 
-  /* Crisp white headings & neutral ash-grey supporting text */
-  --text-primary: #F5F5F5;
-  --text-secondary: #A3A3A3;
-  --text-muted: #737373;
+  /* Crisp white headings & cool slate supporting text */
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
 
-  /* Accent colours — Eye-soothing Muted Sage-Eucalyptus matching Matte Obsidian bg */
-  --accent-primary: #6E9F8B;   /* Soft Sage-Teal — calm readability without glare */
-  --accent-secondary: #8FB8A7; /* Soft Mist-Sage — gentle secondary accents */
-  --accent-success: #4ADE80;   /* Calm emerald — positive deltas, active badges */
+  /* Accent colours — Electric Sky Blue & Luminous Cyan matching Midnight Sapphire */
+  --accent-primary: #0EA5E9;   /* Electric Sky Blue — crisp highlights & CTAs */
+  --accent-secondary: #38BDF8; /* Luminous Cyan-Sky — badges & secondary glow */
+  --accent-success: #10B981;   /* Crisp emerald — positive deltas, live badges */
   --accent-danger: #EF4444;    /* Red — errors, destructive actions */
-  --accent-warning: #EAB308;   /* Soft warm amber — warnings, pending states */
+  --accent-warning: #F59E0B;   /* Warm amber — warnings, pending windows */
 
-  /* Border colours — subtle hairline white separation on matte charcoal */
-  --border-color: rgba(255, 255, 255, 0.07);
-  --border-color-light: rgba(255, 255, 255, 0.14);
+  /* Border colours — hairline sky-tinted separation on midnight navy */
+  --border-color: rgba(56, 189, 248, 0.14);
+  --border-color-light: rgba(56, 189, 248, 0.28);
 
   /* ----- Typography ----- */
 
@@ -71,16 +71,16 @@
 
   /* ----- Surface Shadows & Elevation ----- */
 
-  --glass-bg: #1A1A1A;
-  --glass-border: 1px solid rgba(255, 255, 255, 0.07);
-  --glass-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
+  --glass-bg: rgba(8, 21, 43, 0.84);
+  --glass-border: 1px solid rgba(56, 189, 248, 0.16);
+  --glass-shadow: 0 10px 30px -8px rgba(2, 6, 23, 0.65);
 
   /* General-purpose elevation shadows (sm → lg depth) */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 4px 10px -2px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 12px 24px -6px rgba(0, 0, 0, 0.5);
-  /* Subtle sage glow used on primary button hover */
-  --shadow-glow: 0 6px 18px rgba(110, 159, 139, 0.24);
+  --shadow-sm: 0 1px 2px 0 rgba(2, 6, 23, 0.35);
+  --shadow-md: 0 4px 12px -2px rgba(2, 6, 23, 0.45);
+  --shadow-lg: 0 14px 28px -6px rgba(2, 6, 23, 0.65);
+  /* Electric sky glow used on primary button hover */
+  --shadow-glow: 0 6px 20px rgba(14, 165, 233, 0.35);
 
   /* ----- Spacing Scale ----- */
   /* 4px-based spacing tokens used for padding, margin, and gap */
@@ -234,12 +234,12 @@ a:hover {
    - Elegant hover lift (-4px), scale (1.008) and blue-violet glow */
 .glass-panel {
   position: relative;
-  background: #1A1A1A;
+  background: linear-gradient(160deg, rgba(12, 30, 62, 0.78) 0%, rgba(7, 18, 40, 0.9) 100%);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(56, 189, 248, 0.15);
   border-radius: 16px;
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 28px -8px rgba(2, 6, 23, 0.65), inset 0 1px 0 rgba(125, 211, 252, 0.08);
   transition:
     background-color 0.25s ease,
     box-shadow 0.25s ease,
@@ -248,11 +248,11 @@ a:hover {
 
 /* Hover micro-interaction for all dark cards */
 .glass-panel:hover {
-  background: #212121;
-  border-color: rgba(110, 159, 139, 0.3);
+  background: linear-gradient(160deg, rgba(16, 40, 82, 0.84) 0%, rgba(9, 23, 50, 0.94) 100%);
+  border-color: rgba(56, 189, 248, 0.36);
   box-shadow:
-    0 12px 30px -8px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(110, 159, 139, 0.1);
+    0 14px 32px -8px rgba(2, 132, 199, 0.24),
+    inset 0 1px 0 rgba(125, 211, 252, 0.14);
 }
 
 /* ---------- 6b. Gradient Text ---------- */
@@ -286,36 +286,36 @@ a:hover {
 /* Primary button — gradient fill (purple → blue) with a medium elevation
    shadow.  On hover it gains a purple glow and lifts 1 px. */
 .btn-primary {
-  background: linear-gradient(135deg, #3B6957, #4B7D69);
-  color: #F5F5F5;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, #0EA5E9, #0284C7);
+  color: #FFFFFF;
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.32);
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #497D68, #5A8E79);
+  background: linear-gradient(135deg, #38BDF8, #0EA5E9);
   box-shadow: var(--shadow-glow);
   transform: translateY(-1px);
 }
 
-/* Secondary button — matte charcoal surface with subtle border */
+/* Secondary button — midnight sapphire surface with cool border */
 .btn-secondary {
-  background: #232323;
+  background: rgba(13, 33, 66, 0.75);
   color: var(--text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(56, 189, 248, 0.22);
 }
 
 .btn-secondary:hover {
-  background: #2C2C2C;
-  border-color: rgba(110, 159, 139, 0.32);
+  background: rgba(14, 165, 233, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
 }
 
 /* ---------- 6d. Input Fields ---------- */
 
-/* Standard text input — matte dark fill with soft sage focus ring */
+/* Standard text input — deep midnight navy fill with sky focus ring */
 .input-field {
   width: 100%;
   padding: var(--spacing-3) var(--spacing-4);
-  background: #141414;
+  background: rgba(6, 16, 36, 0.85);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   color: var(--text-primary);
@@ -326,7 +326,7 @@ a:hover {
 .input-field:focus {
   outline: none;
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(110, 159, 139, 0.2);
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.22);
 }
 
 
@@ -508,8 +508,8 @@ body.light-mode .dashboard-header {
 .badge-success { background: rgba(34, 197, 94, 0.16); color: #4ADE80; }
 .badge-warning { background: rgba(245, 158, 11, 0.16); color: #FBBF24; }
 .badge-danger  { background: rgba(239, 68, 68, 0.16);  color: #F87171; }
-.badge-primary { background: rgba(110, 159, 139, 0.16); color: #8FB8A7; }
-.badge-info    { background: rgba(255, 255, 255, 0.08); color: #D4D4D4; }
+.badge-primary { background: rgba(14, 165, 233, 0.16); color: #38BDF8; }
+.badge-info    { background: rgba(56, 189, 248, 0.1); color: #BAE6FD; }
 
 
 /* =========================================================================
@@ -590,12 +590,12 @@ body.light-mode .dashboard-header {
    create a floating, translucent appearance over the page background.
    ========================================================================= */
 
-/* Matte charcoal sidebar in dark mode */
+/* Midnight sapphire sidebar in dark mode */
 .glass-sidebar {
-  background: #161616 !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background: linear-gradient(180deg, rgba(8, 28, 62, 0.94) 0%, rgba(5, 17, 40, 0.97) 55%, rgba(4, 11, 26, 0.99) 100%) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-right: 1px solid rgba(56, 189, 248, 0.14) !important;
 }
 
 /* Individual sidebar navigation links */
@@ -612,17 +612,17 @@ body.light-mode .dashboard-header {
 }
 
 .sidebar-link:hover {
-  background: rgba(255, 255, 255, 0.05) !important;
-  color: #F5F5F5 !important;
+  background: rgba(56, 189, 248, 0.08) !important;
+  color: #F8FAFC !important;
   transform: translateX(4px) !important;
 }
 
-/* Active / selected link — matte elevated pill with Soft Sage accent bar & crisp white text */
+/* Active / selected link — luminous sky-azure pill with cyan bar & crisp white text */
 .sidebar-link-active {
-  background: #242424 !important;
-  color: #F5F5F5 !important;
-  border-left-color: #6E9F8B !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.34) 0%, rgba(37, 99, 235, 0.22) 100%) !important;
+  color: #FFFFFF !important;
+  border-left-color: #38BDF8 !important;
+  box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.22), 0 4px 16px rgba(14, 165, 233, 0.18);
   font-weight: 600 !important;
 }
 
@@ -632,16 +632,16 @@ body.light-mode .dashboard-header {
    ========================================================================= */
 
 .glow-purple-btn {
-  background: linear-gradient(135deg, #3B6957, #4B7D69) !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, #0EA5E9, #0284C7) !important;
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.32);
   transition: all 0.25s ease;
-  color: #F5F5F5 !important;
+  color: #FFFFFF !important;
   border: none !important;
 }
 
 .glow-purple-btn:hover {
-  background: linear-gradient(135deg, #497D68, #5A8E79) !important;
-  box-shadow: 0 6px 20px rgba(110, 159, 139, 0.28);
+  background: linear-gradient(135deg, #38BDF8, #0EA5E9) !important;
+  box-shadow: 0 6px 22px rgba(14, 165, 233, 0.45);
   transform: translateY(-1px);
 }
 
@@ -696,14 +696,14 @@ body.light-mode .dashboard-header {
    stroke-dasharray controls the arc length (circumference of r=54 circle). */
 .countdown-ring-glow {
   stroke: url(#ring-gradient);
-  filter: drop-shadow(0 0 6px rgba(110, 159, 139, 0.35));
+  filter: drop-shadow(0 0 6px rgba(14, 165, 233, 0.45));
   stroke-dasharray: 339.292;
   animation: countdown-pulse 4s infinite ease-in-out;
 }
 
 @keyframes countdown-pulse {
-  0%, 100% { filter: drop-shadow(0 0 4px rgba(110, 159, 139, 0.25)); }
-  50%      { filter: drop-shadow(0 0 8px rgba(143, 184, 167, 0.45)); }
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(14, 165, 233, 0.3)); }
+  50%      { filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.55)); }
 }
 
 
@@ -736,11 +736,11 @@ body.light-mode .dashboard-header {
 
 /* Tooltip container — dark translucent panel with blur and a deep shadow */
 .custom-recharts-tooltip {
-  background: #1E1E1E !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(8, 21, 43, 0.96) !important;
+  border: 1px solid rgba(56, 189, 248, 0.26) !important;
   border-radius: 8px;
   padding: 8px 12px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.72);
 }
 
 /* Tooltip title/label — bold white text at the top of the tooltip */
@@ -863,13 +863,13 @@ body.light-mode .custom-recharts-tooltip-label {
    Dark mode and light mode each have their own tuned set of values.
    ========================================================================= */
 
-/* ---------- 20a. Dark Mode — Matte Carbon Obsidian Card ---------- */
+/* ---------- 20a. Dark Mode — Midnight Sapphire Navy Card ---------- */
 
 .premium-card {
   position: relative;
   overflow: hidden;
-  background: #1A1A1A !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background: linear-gradient(160deg, rgba(12, 30, 62, 0.78) 0%, rgba(7, 18, 40, 0.9) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.15) !important;
   border-radius: 16px !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -878,16 +878,16 @@ body.light-mode .custom-recharts-tooltip-label {
     background-color 0.25s ease,
     box-shadow 0.25s ease,
     border-color 0.25s ease !important;
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 10px 28px -8px rgba(2, 6, 23, 0.65), inset 0 1px 0 rgba(125, 211, 252, 0.08) !important;
 }
 
 .premium-card:hover {
-  background: #212121 !important;
+  background: linear-gradient(160deg, rgba(16, 40, 82, 0.84) 0%, rgba(9, 23, 50, 0.94) 100%) !important;
   transform: none !important;
-  border-color: rgba(110, 159, 139, 0.28) !important;
+  border-color: rgba(56, 189, 248, 0.36) !important;
   box-shadow:
-    0 12px 30px -8px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(110, 159, 139, 0.1) !important;
+    0 14px 32px -8px rgba(2, 132, 199, 0.24),
+    inset 0 1px 0 rgba(125, 211, 252, 0.14) !important;
 }
 
 
@@ -940,16 +940,16 @@ body.light-mode .premium-card:hover::before {
    ========================================================================= */
 
 .navbar-btn-hover:hover {
-  background: #262626 !important;
-  border-color: rgba(110, 159, 139, 0.38) !important;
-  box-shadow: 0 0 12px rgba(110, 159, 139, 0.18) !important;
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.42) !important;
+  box-shadow: 0 0 14px rgba(14, 165, 233, 0.22) !important;
   color: #FFFFFF !important;
 }
 
 .navbar-search-input:focus {
-  background: #141414 !important;
-  border-color: rgba(110, 159, 139, 0.45) !important;
-  box-shadow: 0 0 0 2px rgba(110, 159, 139, 0.16) !important;
+  background: rgba(6, 16, 36, 0.92) !important;
+  border-color: rgba(56, 189, 248, 0.48) !important;
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2) !important;
 }
 
 body.light-mode .navbar-search-input {
@@ -967,17 +967,17 @@ body.light-mode .navbar-search-input:focus {
 
 /* Theme toggle button specific styling in top navbar */
 .navbar-theme-toggle-wrapper button {
-  background: #212121 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+  background: rgba(11, 28, 58, 0.78) !important;
+  border: 1px solid rgba(56, 189, 248, 0.18) !important;
+  box-shadow: 0 2px 8px rgba(2, 6, 23, 0.35) !important;
   color: var(--text-primary) !important;
   transition: all 0.25s ease !important;
 }
 
 .navbar-theme-toggle-wrapper button:hover {
-  background: #2A2A2A !important;
-  border-color: rgba(110, 159, 139, 0.38) !important;
-  box-shadow: 0 0 12px rgba(110, 159, 139, 0.18) !important;
+  background: rgba(14, 165, 233, 0.18) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  box-shadow: 0 0 14px rgba(14, 165, 233, 0.24) !important;
   color: #FFFFFF !important;
 }
 
@@ -1043,23 +1043,23 @@ html body.light-mode .navbar-user-role {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: #232323 !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  color: #8FB8A7 !important;
+  background: rgba(13, 33, 66, 0.78) !important;
+  border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  color: #38BDF8 !important;
   font-weight: 600 !important;
   font-family: var(--font-sans) !important;
   cursor: pointer !important;
   text-decoration: none !important;
   transition: all 0.25s ease !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  box-shadow: 0 2px 8px rgba(2, 6, 23, 0.35) !important;
 }
 
 .btn-glass-cta:hover:not(:disabled) {
-  background: rgba(110, 159, 139, 0.18) !important;
-  border-color: rgba(110, 159, 139, 0.42) !important;
+  background: rgba(14, 165, 233, 0.2) !important;
+  border-color: rgba(56, 189, 248, 0.48) !important;
   color: #FFFFFF !important;
   transform: translateY(-1px) !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: 0 6px 18px rgba(14, 165, 233, 0.24) !important;
 }
 
 /* Active pressed feedback */
@@ -1498,48 +1498,58 @@ html body.light-mode select option {
 }
 
 /* =========================================================================
-   SECTION 27 — GLOBAL DARK-MODE CARBON MATTE & CORAL ORANGE SYSTEM
+   SECTION 27 — GLOBAL DARK-MODE MIDNIGHT SAPPHIRE & SKY AZURE PORTAL SYSTEM
    =========================================================================
    Scoped exclusively to body:not(.light-mode) so Light Mode stays untouched.
-   Ensures uniform Carbon Matte (#121212 / #1A1A1A) + Warm Coral (#F97316)
-   cards, hovers, navbar, modals, and Dossier views across Admin, Teacher,
-   and Student portals.
+   Ensures uniform Midnight Sapphire (#040B1A / #08152B) + Electric Sky (#0EA5E9)
+   backdrop, cards, hovers, navbar, modals, and Dossier views across Admin,
+   Teacher, and Student portals.
    ========================================================================= */
+html body:not(.light-mode) .dashboard-container {
+  background-color: #040B1A !important;
+  background-image:
+    radial-gradient(ellipse 52% 65% at 8% 16%, rgba(14, 165, 233, 0.2) 0%, transparent 62%),
+    radial-gradient(ellipse 46% 55% at 4% 80%, rgba(37, 99, 235, 0.18) 0%, transparent 65%),
+    radial-gradient(ellipse 52% 45% at 86% 12%, rgba(2, 132, 199, 0.12) 0%, transparent 65%) !important;
+}
+
 html body:not(.light-mode) .dashboard-header {
-  background: #151515 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background: rgba(5, 16, 36, 0.72) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.12) !important;
 }
 
 html body:not(.light-mode) .navbar-btn-hover {
-  background: #212121 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
-  color: #F5F5F5 !important;
+  background: rgba(11, 28, 58, 0.78) !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+  box-shadow: 0 2px 8px rgba(2, 6, 23, 0.35) !important;
+  color: #E2E8F0 !important;
 }
 
 html body:not(.light-mode) .navbar-btn-hover:hover {
-  background: #2A2A2A !important;
-  border-color: rgba(110, 159, 139, 0.38) !important;
-  box-shadow: 0 0 12px rgba(110, 159, 139, 0.18) !important;
+  background: rgba(14, 165, 233, 0.18) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  box-shadow: 0 0 14px rgba(14, 165, 233, 0.24) !important;
   color: #FFFFFF !important;
 }
 
 html body:not(.light-mode) .navbar-user-pill {
-  background: #212121 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(11, 28, 58, 0.78) !important;
+  border: 1px solid rgba(56, 189, 248, 0.18) !important;
 }
 
 html body:not(.light-mode) .navbar-avatar {
-  border-color: #6E9F8B !important;
-  box-shadow: 0 0 8px rgba(110, 159, 139, 0.22) !important;
+  border-color: #0EA5E9 !important;
+  box-shadow: 0 0 10px rgba(14, 165, 233, 0.3) !important;
 }
 
 html body:not(.light-mode) .navbar-user-role {
-  color: #8FB8A7 !important;
+  color: #38BDF8 !important;
 }
 
-html body:not(.light-mode) .text-violet-500 { color: #6E9F8B !important; }
-html body:not(.light-mode) .text-violet-400 { color: #8FB8A7 !important; }
+html body:not(.light-mode) .text-violet-500 { color: #0EA5E9 !important; }
+html body:not(.light-mode) .text-violet-400 { color: #38BDF8 !important; }
 
 /* Unified Dark Mode Card Surfaces & Crisp Hover across Admin, Teacher, Student */
 html body:not(.light-mode) .glass-card-students,
@@ -1556,12 +1566,12 @@ html body:not(.light-mode) .glass-card-liquid,
 html body:not(.light-mode) .ai-glass-card,
 html body:not(.light-mode) .glass-panel:not([style*="position: fixed"]),
 html body:not(.light-mode) .premium-card {
-  background: #1A1A1A !important;
+  background: linear-gradient(160deg, rgba(12, 30, 62, 0.78) 0%, rgba(7, 18, 40, 0.9) 100%) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   will-change: auto !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5) !important;
+  border: 1px solid rgba(56, 189, 248, 0.15) !important;
+  box-shadow: 0 10px 28px -8px rgba(2, 6, 23, 0.65), inset 0 1px 0 rgba(125, 211, 252, 0.08) !important;
 }
 
 html body:not(.light-mode) .glass-card-students:hover,
@@ -1578,9 +1588,9 @@ html body:not(.light-mode) .glass-card-liquid:hover,
 html body:not(.light-mode) .ai-glass-card:hover,
 html body:not(.light-mode) .glass-panel:not([style*="position: fixed"]):hover,
 html body:not(.light-mode) .premium-card:hover {
-  background: #212121 !important;
-  border-color: rgba(110, 159, 139, 0.28) !important;
-  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(110, 159, 139, 0.1) !important;
+  background: linear-gradient(160deg, rgba(16, 40, 82, 0.84) 0%, rgba(9, 23, 50, 0.94) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.36) !important;
+  box-shadow: 0 14px 32px -8px rgba(2, 132, 199, 0.24), inset 0 1px 0 rgba(125, 211, 252, 0.14) !important;
   transform: none !important;
 }
 
@@ -1591,53 +1601,53 @@ html body:not(.light-mode) .resource-row-item:hover,
 html body:not(.light-mode) .notice-list-item:hover,
 html body:not(.light-mode) .routine-row:hover,
 html body:not(.light-mode) .custom-dashboard-table tr:hover {
-  background: #252525 !important;
-  border-color: rgba(110, 159, 139, 0.25) !important;
+  background: rgba(14, 165, 233, 0.1) !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
 }
 
 /* Dark-mode Resource Manager overrides */
 html body:not(.light-mode) .resource-dropzone {
-  background: #161616 !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(7, 19, 42, 0.82) !important;
+  border-color: rgba(56, 189, 248, 0.2) !important;
 }
 
 html body:not(.light-mode) .resource-dropzone.is-drag-active {
-  background: rgba(110, 159, 139, 0.1) !important;
-  border-color: #6E9F8B !important;
-  box-shadow: 0 0 20px rgba(110, 159, 139, 0.16) !important;
+  background: rgba(14, 165, 233, 0.14) !important;
+  border-color: #0EA5E9 !important;
+  box-shadow: 0 0 22px rgba(14, 165, 233, 0.24) !important;
 }
 
 html body:not(.light-mode) .resource-cloud-badge {
-  background: rgba(110, 159, 139, 0.14) !important;
-  border-color: rgba(110, 159, 139, 0.3) !important;
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
 }
 
 html body:not(.light-mode) .resource-allocated-pill {
-  background: rgba(110, 159, 139, 0.14) !important;
-  color: #8FB8A7 !important;
-  border-color: rgba(110, 159, 139, 0.28) !important;
+  background: rgba(14, 165, 233, 0.16) !important;
+  color: #38BDF8 !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
 }
 
 html body:not(.light-mode) .resource-list-row {
-  background: #1E1E1E !important;
-  border-color: rgba(255, 255, 255, 0.07) !important;
+  background: rgba(9, 23, 48, 0.78) !important;
+  border-color: rgba(56, 189, 248, 0.14) !important;
 }
 
 html body:not(.light-mode) .resource-fullscreen-btn {
-  background: rgba(110, 159, 139, 0.14) !important;
-  border-color: rgba(110, 159, 139, 0.34) !important;
-  color: #8FB8A7 !important;
+  background: rgba(14, 165, 233, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  color: #38BDF8 !important;
 }
 
 html body:not(.light-mode) .resource-fullscreen-btn:hover {
-  background: #3B6957 !important;
-  border-color: #4B7D69 !important;
-  color: #F5F5F5 !important;
+  background: linear-gradient(135deg, #0EA5E9, #0284C7) !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
 }
 
-/* Dark-mode Modals & Dossier Sheets (Matte Carbon + Coral accents) */
+/* Dark-mode Modals & Dossier Sheets (Midnight Sapphire + Electric Sky) */
 html body:not(.light-mode) div[style*="position: fixed"][style*="backdrop-filter"] {
-  background: rgba(0, 0, 0, 0.72) !important;
+  background: rgba(2, 8, 22, 0.76) !important;
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
 }
@@ -1648,58 +1658,58 @@ html body:not(.light-mode) div[style*="position: fixed"] .glass-panel,
 html body:not(.light-mode) .glass-detail-modal,
 html body:not(.light-mode) .student-modal-card,
 html body:not(.light-mode) .routine-modal-card {
-  background: #1A1A1A !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.85) !important;
+  background: linear-gradient(160deg, rgba(10, 26, 56, 0.96) 0%, rgba(6, 16, 36, 0.98) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.2) !important;
+  box-shadow: 0 24px 56px -12px rgba(2, 6, 23, 0.9), inset 0 1px 0 rgba(125, 211, 252, 0.1) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   transform: none !important;
 }
 
 html body:not(.light-mode) .dossier-sticky-header {
-  background: #161616 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(6, 17, 38, 0.96) !important;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 html body:not(.light-mode) .dossier-header-icon {
-  background: linear-gradient(135deg, #3B6957, #4B7D69) !important;
+  background: linear-gradient(135deg, #0EA5E9, #0284C7) !important;
 }
 
 html body:not(.light-mode) .dossier-hero-section {
-  background: radial-gradient(ellipse at top, rgba(110, 159, 139, 0.1) 0%, transparent 70%) !important;
+  background: radial-gradient(ellipse at top, rgba(14, 165, 233, 0.14) 0%, transparent 70%) !important;
 }
 
 html body:not(.light-mode) .dossier-photo-frame {
-  border-color: #6E9F8B !important;
-  background: #222222 !important;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), 0 0 14px rgba(110, 159, 139, 0.18) !important;
+  border-color: #0EA5E9 !important;
+  background: #0D1F3D !important;
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.7), 0 0 16px rgba(14, 165, 233, 0.24) !important;
 }
 
 html body:not(.light-mode) .dossier-email-badge {
-  background: rgba(110, 159, 139, 0.14) !important;
-  color: #8FB8A7 !important;
+  background: rgba(14, 165, 233, 0.16) !important;
+  color: #38BDF8 !important;
 }
 
 html body:not(.light-mode) .dossier-kpi-bar {
-  background: #161616 !important;
+  background: rgba(7, 19, 42, 0.92) !important;
 }
 
 html body:not(.light-mode) .dossier-sem-bar {
-  background: #141414 !important;
+  background: rgba(6, 16, 36, 0.9) !important;
 }
 
 html body:not(.light-mode) .dossier-sem-pill.is-selected {
-  background: linear-gradient(135deg, #3B6957, #4B7D69) !important;
-  border-color: #6E9F8B !important;
-  color: #F5F5F5 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+  background: linear-gradient(135deg, #0EA5E9, #0284C7) !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35) !important;
 }
 
 html body:not(.light-mode) select option {
-  background: #1E1E1E !important;
-  color: #F5F5F5 !important;
+  background: #08152B !important;
+  color: #F8FAFC !important;
 }
 
 /* =========================================================================
@@ -1952,12 +1962,17 @@ html body:not(.light-mode) select option {
 
 /* ----- Dark Mode Landing Page (Deep Cosmic Midnight + Cyan/Violet Wave + Emerald CTA) ----- */
 html body:not(.light-mode) .landing-page {
+  --bg-primary: #040917;
+  --bg-secondary: #071329;
+  --bg-tertiary: #0B1936;
   --accent-primary: #22D3EE;
   --accent-secondary: #A855F7;
   --accent-success: #10B981;
   --text-primary: #F8FAFC;
   --text-secondary: #CBD5E1;
   --text-muted: #94A3B8;
+  --border-color: rgba(148, 163, 184, 0.16);
+  --border-color-light: rgba(56, 189, 248, 0.3);
 }
 
 html body .landing-page .bg-system-container {
@@ -2280,6 +2295,29 @@ html body.light-mode .landing-page .legal-link:hover {
 html body.light-mode .landing-page .social-icon-btn:hover {
   background: linear-gradient(135deg, #059669, #0284C7) !important;
   border-color: #0284C7 !important;
+}
+
+/* =========================================================================
+   SECTION 30 — OFFICIAL QGENIX BRAND LOGO THEME SWITCHING
+   ========================================================================= */
+.qgenix-logo-light {
+  display: none !important;
+}
+.qgenix-logo-dark {
+  display: block !important;
+}
+
+body.light-mode .qgenix-logo-dark {
+  display: none !important;
+}
+body.light-mode .qgenix-logo-light {
+  display: block !important;
+}
+
+@media (max-width: 480px) {
+  .landing-brand-logo img {
+    height: 32px !important;
+  }
 }
 
 

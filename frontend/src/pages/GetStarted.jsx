@@ -12,11 +12,12 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BrainCircuit, Check, X, ChevronDown, ChevronUp,
+  Check, X, ChevronDown, ChevronUp,
   Zap, Shield, Crown, ArrowRight, Gift, Clock
 } from 'lucide-react';
 import AnimatedBackground from '../components/AnimatedBackground';
 import ThemeToggle from '../components/ThemeToggle';
+import QGenixLogo from '../components/QGenixLogo';
 
 // ── Pricing tier data ──────────────────────────────────────
 const plans = [
@@ -167,15 +168,7 @@ export default function GetStarted() {
         {/* ── Navbar ─────────────────────────────────────── */}
         <header className="public-header" style={{ backdropFilter: 'blur(12px)' }}>
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', color: 'inherit' }}>
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '8px',
-              background: 'linear-gradient(135deg, #8B5CF6, #3B82F6)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 0 15px rgba(139,92,246,0.4)',
-            }}>
-              <BrainCircuit size={20} color="white" />
-            </div>
-            <h2 style={{ margin: 0, fontWeight: 700, letterSpacing: '-0.02em', fontSize: '1.2rem' }}>QGenix AI</h2>
+            <QGenixLogo height={38} />
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <ThemeToggle />

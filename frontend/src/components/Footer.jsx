@@ -20,15 +20,13 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
+import QGenixLogo from './QGenixLogo';
 
 // Lucide icon imports — each chosen to represent a specific concept:
-// - BrainCircuit: brand logo icon (AI + intelligence)
 // - ShieldCheck, KeyRound, Lock: security/trust indicators
 // - Cpu: AI automation indicator
 // - ArrowRight: CTA button directional arrow
-// - Sparkles: accent badge decoration
 import { 
-  BrainCircuit, 
   ShieldCheck, 
   KeyRound, 
   Lock, 
@@ -116,11 +114,9 @@ export default function Footer() {
 
         {/* ---- Column 1: Brand Identity & Social Media ---- */}
         <div className="footer-brand-col">
-          {/* Logo lockup: AI brain icon + "QGenix AI" text */}
+          {/* Official QGenix logo lockup */}
           <div className="footer-logo">
-            {/* BrainCircuit icon with a purple glow drop-shadow effect */}
-            <BrainCircuit color="var(--accent-primary)" size={28} className="logo-glow-icon" />
-            <span className="logo-text">QGenix AI</span>
+            <QGenixLogo height={42} />
           </div>
 
           {/* Brief platform description for SEO and user context */}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BrainCircuit, Eye, EyeOff, CheckCircle2, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, CheckCircle2, ShieldCheck, ArrowLeft } from 'lucide-react';
+import QGenixLogo from '../../components/QGenixLogo';
 import './Login.css';
 
 
@@ -211,8 +212,7 @@ export default function Login() {
         
         <div className="branding-content">
           <div className="logo-container">
-            <BrainCircuit className="logo-icon" />
-            <span className="logo-text">QGenix</span>
+            <QGenixLogo height={52} />
           </div>
           
           <h1 className="branding-tagline">
@@ -246,7 +246,7 @@ export default function Login() {
         <div className="auth-card">
           <div className="auth-header">
             <div className="mobile-logo">
-              <BrainCircuit size={32} />
+              <QGenixLogo variant="icon" height={40} />
             </div>
             <h2>{isRegistering ? 'Student Registration' : 'Welcome Back'}</h2>
             <p>{isRegistering ? 'DIIT Academic Account Enrollment' : 'Sign in to continue to QGenix'}</p>
