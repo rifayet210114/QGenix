@@ -863,7 +863,7 @@ export default function Profile() {
 
         {/* -------------------- TAB 2: PERSONAL & CONTACT -------------------- */}
         {activeTab === 'Personal & Contact' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
             
             {/* Left Column: Personal Info Card & Photo Management */}
             <div className="flex flex-col gap-6">
@@ -1278,7 +1278,7 @@ export default function Profile() {
 
         {/* -------------------- TAB 3: SECURITY & PRIVACY -------------------- */}
         {activeTab === 'Security & Privacy' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
             
             {/* Left Column: Password update & Privacy preferences */}
             <div className="flex flex-col gap-6">
@@ -1473,7 +1473,7 @@ export default function Profile() {
 
         {/* -------------------- TAB 4: DOCUMENTS & ACTIVITY -------------------- */}
         {activeTab === 'Documents & Activity' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
             
             {/* Left Column: Documents Locker & Account Management */}
             <div className="flex flex-col gap-6">

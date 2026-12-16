@@ -348,7 +348,7 @@ export default function AIAssistant() {
       {/* =======================================================================
          SECTION 3: ANALYTICS VISUALIZATIONS (PROGRESSION & COMPARISON CHARTS)
          ======================================================================= */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '24px', zIndex: 10, position: 'relative' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 350px), 1fr))', gap: '24px', zIndex: 10, position: 'relative' }}>
         
         {/* Progression Line Area Chart */}
         <Card title="Assessment Grade Progression Trend">
@@ -445,7 +445,7 @@ export default function AIAssistant() {
       {/* =======================================================================
          SECTION 4: COGNITIVE ANALYSIS STRENGTHS VS WEAKNESSES
          ======================================================================= */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', zIndex: 10, position: 'relative' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px', zIndex: 10, position: 'relative' }}>
         
         {/* Strength Card */}
         <div className="ai-glass-card" style={{ padding: '24px', borderLeft: '4px solid #10B981' }}>

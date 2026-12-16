@@ -495,13 +495,19 @@ export default function TeacherCourses() {
         }
 
         body.light-mode .resource-row-item {
-          background: rgba(0, 0, 0, 0.02);
-          border: 1px solid rgba(0, 0, 0, 0.05);
+          background: #FAF8F4;
+          border: 1px solid rgba(31, 36, 33, 0.08);
         }
 
         body.light-mode .resource-row-item:hover {
-          background: rgba(139, 92, 246, 0.06);
-          border-color: rgba(139, 92, 246, 0.35);
+          background: #EFECE5;
+          border-color: rgba(36, 70, 46, 0.25);
+        }
+
+        body.light-mode .type-slides {
+          background: rgba(140, 166, 134, 0.22);
+          color: #24462E;
+          border-color: rgba(36, 70, 46, 0.25);
         }
       `}</style>
 
@@ -527,7 +533,7 @@ export default function TeacherCourses() {
       {/* =======================================================================
          SECTION 2: STATISTICS CARDS (2 Cards: My Assigned Courses & Uploaded PDF Resources)
          ======================================================================= */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
         {statsOverview.map((stat, i) => (
           <div 
             key={i} 
@@ -787,7 +793,7 @@ export default function TeacherCourses() {
                             </button>
                           </div>
                         ) : (
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '12px' }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: '12px' }}>
                             {course.resources.map((file) => {
                               const fType = (file.file_type || file.type || 'PDF').toUpperCase();
                               const typeClass = fType === 'PDF' ? 'type-pdf' :

@@ -35,16 +35,14 @@
   bottom: 0;
   width: 100%;
   height: 100%;
-  /* Dark navy base color — the deepest layer visible if gradients don't load */
-  background-color: #050816;
-  /* Two subtle radial gradients add depth to the top-left and top-center,
-     creating a vaulted-ceiling lighting impression */
+  /* Matte Obsidian Carbon base matching dark dashboard */
+  background-color: #111111;
   background-image: 
-    radial-gradient(at 0% 0%, rgba(10, 16, 32, 0.5) 0px, transparent 50%),
-    radial-gradient(at 50% 0%, rgba(7, 18, 37, 0.3) 0px, transparent 50%);
-  overflow: hidden;        /* Clips glow orbs and rays that extend beyond */
-  pointer-events: none;    /* Click-through — never blocks UI interaction */
-  z-index: 0;              /* Sits behind all page content */
+    radial-gradient(at 0% 0%, rgba(34, 34, 34, 0.45) 0px, transparent 50%),
+    radial-gradient(at 50% 0%, rgba(110, 159, 139, 0.04) 0px, transparent 50%);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
 }
 
 
@@ -67,34 +65,29 @@
   will-change: transform, opacity; /* GPU-hint for smooth animation */
 }
 
-/* Purple orb — positioned top-left, 600×600px
-   Gradient: bright violet center fading to transparent edges */
+/* Subtle warm charcoal/sage ambient orbs for Matte Dark background */
 .glow-orb-purple {
   width: 600px;
   height: 600px;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.25) 0%, rgba(99, 102, 241, 0.05) 70%, transparent 100%);
+  background: radial-gradient(circle, rgba(110, 159, 139, 0.07) 0%, rgba(255, 255, 255, 0.02) 70%, transparent 100%);
   top: -10%;
   left: 10%;
   animation: float-purple 25s infinite alternate ease-in-out;
 }
 
-/* Indigo orb — positioned bottom-right, largest at 700×700px
-   Slower 30s animation for variety in movement cadence */
 .glow-orb-indigo {
   width: 700px;
   height: 700px;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, rgba(139, 92, 246, 0.04) 70%, transparent 100%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.035) 0%, rgba(110, 159, 139, 0.025) 70%, transparent 100%);
   bottom: -10%;
   right: 5%;
   animation: float-indigo 30s infinite alternate ease-in-out;
 }
 
-/* Cyan/teal orb — positioned mid-right, 500×500px
-   Faster 20s cycle adds visual rhythm contrast */
 .glow-orb-cyan {
   width: 500px;
   height: 500px;
-  background: radial-gradient(circle, rgba(6, 182, 212, 0.15) 0%, rgba(99, 102, 241, 0.03) 70%, transparent 100%);
+  background: radial-gradient(circle, rgba(143, 184, 167, 0.05) 0%, rgba(255, 255, 255, 0.015) 70%, transparent 100%);
   top: 30%;
   right: 15%;
   animation: float-cyan 20s infinite alternate ease-in-out;
@@ -126,12 +119,12 @@
   height: 100%;
   background: linear-gradient(to bottom, 
     transparent, 
-    rgba(99, 102, 241, 0.1) 20%,     /* Indigo glow starts */
-    rgba(139, 92, 246, 0.2) 50%,     /* Purple peak at center */
-    rgba(99, 102, 241, 0.1) 80%,     /* Indigo fades out */
+    rgba(255, 255, 255, 0.05) 20%,
+    rgba(110, 159, 139, 0.08) 50%,
+    rgba(255, 255, 255, 0.05) 80%,
     transparent
   );
-  filter: blur(1px);  /* Slight softening so the 1px line isn't too sharp */
+  filter: blur(1px);
 }
 
 /* Ray positioning & animation assignments — each ray sits at a different
@@ -183,9 +176,9 @@
 .cinematic-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, transparent 35%, rgba(5, 8, 22, 0.8) 100%);
+  background: radial-gradient(circle, transparent 40%, rgba(12, 12, 12, 0.72) 100%);
   pointer-events: none;
-  z-index: 4;   /* Above the canvas (z-index 3) */
+  z-index: 4;
 }
 
 
@@ -322,8 +315,7 @@
 /* Primary CTA hover — lifts up with a neon purple/indigo glow */
 .hero-cta-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 25px rgba(139, 92, 246, 0.45), 0 0 50px rgba(99, 102, 241, 0.2);
-  /* Maintain white text even if light-mode tries to override */
+  box-shadow: 0 8px 22px rgba(110, 159, 139, 0.28), 0 0 32px rgba(110, 159, 139, 0.14);
   color: #ffffff !important;
 }
 
@@ -358,11 +350,11 @@
    Background becomes dark navy, border glows purple, text stays white.
    This ensures readability against the dark background. */
 .hero-cta-secondary:hover {
-  background: rgba(30, 41, 59, 0.85) !important;      /* Dark navy fill */
-  border-color: rgba(139, 92, 246, 0.5) !important;   /* Purple border glow */
-  box-shadow: 0 0 15px rgba(99, 102, 241, 0.2);       /* Soft indigo outer glow */
-  transform: translateY(-1px);                         /* Subtle lift */
-  color: #ffffff !important;  /* Force white text on dark hover background */
+  background: #242424 !important;
+  border-color: rgba(110, 159, 139, 0.38) !important;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.35);
+  transform: translateY(-1px);
+  color: #ffffff !important;
 }
 
 
@@ -380,120 +372,39 @@
    ====================================================================== */
 .premium-card {
   position: relative;
-  overflow: hidden;  /* Clips internal reflections, shimmer border, and liquid glow */
-
-  /* Highly transparent glass base — lets the animated background colors
-     flow through the card surface for a true "glass" effect */
-  background: linear-gradient(
-    135deg,
-    rgba(10, 20, 42, 0.38) 0%,     /* Slightly lighter top-left */
-    rgba(6, 12, 28, 0.48) 100%     /* Slightly darker bottom-right */
-  ) !important;
-
-  /* Specular liquid edge — thin white border simulates glass edge refraction */
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 20px !important;
-
-  /* Ultra-high blur for fluid glass refraction effect.
-     saturate(220%) enriches the colors seen through the blur. */
-  backdrop-filter: blur(40px) saturate(220%) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(220%) !important;
-
-  /* Spring-like cubic-bezier transitions for buttery-smooth hover effects */
+  overflow: hidden;
+  background: #1A1A1A !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 16px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   transition:
-    transform    0.45s cubic-bezier(0.25, 1, 0.5, 1),
-    box-shadow   0.45s cubic-bezier(0.25, 1, 0.5, 1),
-    border-color 0.3s  ease !important;
-
-  /* GPU compositing hint for smooth transform animations */
-  will-change: transform;
-
-  /* Layered box-shadow stack creating specular glass highlights:
-     1. Top specular edge   — bright 1.5px white line at the top
-     2. Fluid light refraction — soft internal white glow from above
-     3. Bottom specular edge — faint white line at the bottom
-     4. Drop shadow         — deep ambient shadow beneath the card */
-  box-shadow:
-    inset 0 1.5px 0   rgba(255, 255, 255, 0.14), /* Top specular reflection */
-    inset 0 12px 24px rgba(255, 255, 255, 0.02), /* Fluid light refraction */
-    inset 0 -1px 0    rgba(255, 255, 255, 0.04), /* Bottom specular edge */
-    0 8px 32px -8px   rgba(0, 0, 0, 0.4) !important; /* Drop shadow */
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease !important;
+  will-change: auto;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5) !important;
 }
 
-/* Specular bottom glow — a radial gradient pseudo-element positioned below
-   the card that creates the "liquid light pool" effect at the bottom edge.
-   Water-blue color palette gives it an organic, fluid feel. */
 .premium-card::after {
-  content: '';
-  position: absolute;
-  bottom: -35%;            /* Positioned partially below the card */
-  left: 50%;
-  transform: translateX(-50%);  /* Centered horizontally */
-  width: 75%;
-  height: 75%;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(60, 130, 255, 0.20) 0%,     /* Bright blue center */
-    rgba(30, 70, 200, 0.08) 45%,     /* Fading mid-zone */
-    transparent 75%                   /* Fully transparent edge */
-  );
-  pointer-events: none;
-  transition: opacity 0.5s ease, transform 0.5s ease;
-  opacity: 1;
-  z-index: 0;  /* Behind card content but within the card's overflow clipping */
+  display: none;
 }
 
-/* Card hover state — subtle lift + scale for a premium micro-interaction.
-   translateY(-4px) + scale(1.008) keeps the animation elegant and tight. */
 .premium-card:hover {
-  transform: translateY(-4px) scale(1.008) !important;
-  border-color: rgba(99, 170, 255, 0.35) !important;  /* Blue-tinted border glow */
-  /* Enhanced specular highlights and deeper shadow on hover */
+  background: #212121 !important;
+  transform: none !important;
+  border-color: rgba(110, 159, 139, 0.28) !important;
   box-shadow:
-    inset 0 1.5px 0   rgba(255, 255, 255, 0.20),      /* Brighter top edge */
-    inset 0 16px 32px rgba(255, 255, 255, 0.04),       /* Stronger refraction */
-    0 16px 40px -12px rgba(0, 0, 0, 0.55),             /* Deeper drop shadow */
-    0 0 30px -5px     rgba(40, 110, 240, 0.2) !important; /* Blue ambient glow */
+    0 12px 30px -8px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(110, 159, 139, 0.1) !important;
 }
 
-/* Bottom glow lifts and scales slightly on hover for a "breathing" effect */
-.premium-card:hover::after {
-  transform: translateX(-50%) translateY(-5px) scale(1.08);
-}
-
-/* Shimmer border — uses the CSS mask-composite trick to create a gradient
-   border effect. A ::before pseudo-element filled with a diagonal gradient
-   is masked so only the 1px border region is visible. The result is a
-   rainbow-like gradient border that's invisible at rest (opacity: 0.4) and
-   fully reveals on hover (opacity: 1). */
 .premium-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;  /* Match the parent card's 20px radius */
-  padding: 1px;            /* Width of the visible border */
-  /* Diagonal gradient: white → blue → indigo → white corners */
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(80, 140, 255, 0.25) 35%,
-    rgba(99, 102, 241, 0.18) 65%,
-    rgba(255, 255, 255, 0.08) 100%
-  );
-  /* Mask-composite trick: two mask layers (content-box + border-box)
-     with XOR compositing leaves only the 1px padding gap visible */
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: 0.4;            /* Faint at rest */
-  transition: opacity 0.4s ease;
-  z-index: 1;              /* Above the card background but below card content */
+  opacity: 0;
 }
 
-/* Shimmer border fully revealed on hover */
 .premium-card:hover::before {
-  opacity: 1;
+  opacity: 0;
 }
 
 
@@ -509,104 +420,78 @@
      - Overall feel: bright, dreamy, premium
    ====================================================================== */
 
-/* --- Base background: soft morning sky gradient ----------------------- */
-/* Replaces the dark navy with a layered sky-blue gradient. Multiple
-   radial gradients simulate sun glow (top-left), brighter sky (center),
-   and slightly deeper blue (bottom). */
+/* --- Base background: warm Ivory Soft UI canvas ------------------------- */
 body.light-mode .bg-system-container {
-  background-color: #f1f5f9;  /* Fallback: soft light slate */
+  background-color: #F5F3EE;
   background-image:
-    /* Top-left: extremely soft sun glow */
-    radial-gradient(ellipse at 15% 15%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.2) 30%, transparent 60%),
-    /* Center: lighter soft slate zone */
-    radial-gradient(ellipse at 60% 40%, rgba(255, 255, 255, 0.4) 0%, transparent 55%),
-    /* Bottom: very faint cool light-blue tint */
-    radial-gradient(ellipse at 80% 90%, rgba(219, 234, 254, 0.3) 0%, transparent 50%),
-    /* Base: extremely soft grey-blue gradient that matches slate 50 and slate 100 transitions */
-    linear-gradient(160deg, #f8fafc 0%, #f1f5f9 40%, #e2e8f0 100%);
-  /* Slow "breathing" animation — very subtle brightness/saturation pulse */
+    radial-gradient(ellipse at 15% 15%, rgba(255, 255, 255, 0.65) 0%, rgba(250, 248, 244, 0.25) 35%, transparent 65%),
+    radial-gradient(ellipse at 65% 40%, rgba(167, 186, 158, 0.08) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(235, 231, 222, 0.45) 0%, transparent 50%),
+    linear-gradient(160deg, #F8F6F1 0%, #F5F3EE 45%, #EDEAE2 100%);
   animation: skyBreath 20s ease-in-out infinite alternate;
 }
 
-/* Sky breathing animation — softly pulses brightness and saturation to
-   give the background a living, organic quality */
 @keyframes skyBreath {
   0%   { filter: brightness(1.0) saturate(1.0); }
-  50%  { filter: brightness(1.02) saturate(1.04); }
+  50%  { filter: brightness(1.01) saturate(1.02); }
   100% { filter: brightness(1.0) saturate(1.0); }
 }
 
-/* --- Bokeh Orbs (Light Mode) ------------------------------------------
-   The same .glow-orb elements are repurposed as large, soft-focus bokeh
-   circles. Key differences from dark mode:
-     - Less blur (80px vs 140px) for slightly more defined circles
-     - `mix-blend-mode: normal` (no additive blending on light backgrounds)
-     - White and pink color palettes replace purple/indigo/cyan
-   ---------------------------------------------------------------------- */
-
 /* Reset dark-mode blend mode for all orbs */
 body.light-mode .glow-orb {
-  filter: blur(80px);          /* Slightly more blur to soften the circles */
-  mix-blend-mode: normal;      /* Normal blending — no additive glow needed on light bg */
+  filter: blur(90px);
+  mix-blend-mode: normal;
 }
 
-/* Large white bokeh — top-left ("sun" region)
-   Bright white center with a sky-blue outer fade */
+/* Warm Ivory orb — top-left */
 body.light-mode .glow-orb-purple {
   width: 550px;
   height: 550px;
   background: radial-gradient(
     circle,
-    rgba(255, 255, 255, 0.7) 0%,    /* Softened center */
-    rgba(255, 255, 255, 0.4)  40%,   
-    rgba(241, 245, 249, 0.1)  75%,   
+    rgba(255, 255, 255, 0.7) 0%,
+    rgba(250, 248, 244, 0.35) 45%,
     transparent 100%
   );
   top: -15%;
   left: -5%;
-  opacity: 0.8;                          /* Reduced opacity from 1.0 */
+  opacity: 0.75;
   animation: bokehdrift-1 22s infinite alternate ease-in-out;
 }
 
-/* Medium pink/salmon bokeh — bottom-left
-   Adds warmth and visual interest to the cool sky palette */
+/* Subtle Sage ambient orb — bottom-left */
 body.light-mode .glow-orb-indigo {
   width: 420px;
   height: 420px;
   background: radial-gradient(
     circle,
-    rgba(245, 243, 255, 0.6) 0%,    /* Lavender white instead of pink/salmon, which is much softer */
-    rgba(237, 233, 254, 0.3) 35%,   
-    rgba(224, 242, 254, 0.15)  65%,   
+    rgba(167, 186, 158, 0.22) 0%,
+    rgba(167, 186, 158, 0.08) 45%,
     transparent 100%
   );
   bottom: 5%;
   left: 5%;
-  opacity: 0.65;                    /* Reduced from 0.85 */
+  opacity: 0.55;
   animation: bokehdrift-2 28s infinite alternate ease-in-out;
 }
 
-/* Soft white bokeh — mid-right
-   A cooler white with sky-blue edges to complement the pink orb */
+/* Soft Ivory-Sage orb — mid-right */
 body.light-mode .glow-orb-cyan {
   width: 380px;
   height: 380px;
   background: radial-gradient(
     circle,
-    rgba(255, 255, 255, 0.6)  0%,    
-    rgba(241, 245, 249, 0.3)  40%,   
-    rgba(224, 242, 254, 0.1)  70%,   
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(239, 236, 229, 0.3) 45%,
     transparent 100%
   );
   top: 25%;
   right: 8%;
-  opacity: 0.7;                     /* Reduced from 0.9 */
+  opacity: 0.65;
   animation: bokehdrift-3 18s infinite alternate ease-in-out;
 }
 
-/* Bokeh drift animations — gentle, slow floating motion.
-   Separate from dark-mode float animations so time and
-   movement distances can be tuned independently. */
+/* Bokeh drift animations — gentle, slow floating motion. */
 @keyframes bokehdrift-1 {
   0%   { transform: translate(0,   0)   scale(1); }
   50%  { transform: translate(30px, 20px) scale(1.08); }
@@ -623,136 +508,98 @@ body.light-mode .glow-orb-cyan {
   100% { transform: translate(-10px, 25px) scale(1.1); }
 }
 
-/* --- Light rays (Light Mode) ------------------------------------------
-   White light rays instead of indigo/purple. Higher opacity (0.25) and
-   `overlay` blend mode make them subtly catch the eye against the sky. */
+/* --- Light rays (Light Mode) ------------------------------------------ */
 body.light-mode .light-rays-layer {
-  opacity: 0.12;               /* Reduced from 0.25 to make it softer */
-  mix-blend-mode: overlay;     /* Blends with the sky for a natural highlight */
+  opacity: 0.08;
+  mix-blend-mode: overlay;
 }
 
 body.light-mode .light-ray {
-  /* Pure white gradient for sky-appropriate light shafts */
   background: linear-gradient(
     to bottom,
     transparent,
-    rgba(255, 255, 255, 0.3) 30%,
-    rgba(255, 255, 255, 0.4) 60%,
-    rgba(255, 255, 255, 0.3) 80%,
+    rgba(255, 255, 255, 0.35) 30%,
+    rgba(255, 255, 255, 0.45) 60%,
+    rgba(255, 255, 255, 0.35) 80%,
     transparent
   );
-  filter: blur(3px);  /* Slightly more blur than dark mode for softness */
+  filter: blur(3px);
 }
 
-/* --- Vignette (Light Mode) --------------------------------------------
-   Replaces the dark edge vignette with a gentle sky-blue edge fade.
-   Center stays bright, edges have a soft periwinkle tint. The gradient
-   origin is shifted to 30% 30% (upper-left) so the "brightest" area
-   aligns with the sun-glow orb position. */
+/* --- Vignette (Light Mode) -------------------------------------------- */
 body.light-mode .cinematic-vignette {
   background: radial-gradient(
     ellipse at 30% 30%,
-    transparent 50%,                        /* Wider center */
-    rgba(241, 245, 249, 0.2) 80%,         
-    rgba(226, 232, 240, 0.3) 100%          
+    transparent 55%,
+    rgba(235, 231, 222, 0.25) 85%,
+    rgba(225, 220, 210, 0.35) 100%
   );
 }
 
-/* --- Glass reflection (Light Mode) ------------------------------------
-   White shimmer instead of the near-invisible dark-mode version.
-   Opacity is higher so the glass reflection is actually noticeable
-   against the bright sky background. */
+/* --- Glass reflection (Light Mode) ------------------------------------ */
 body.light-mode .glass-reflection {
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.35) 0%,    /* Bright white start */
-    rgba(255, 255, 255, 0.1)  50%,   /* Fading mid-point */
-    transparent 100%                  /* Fully transparent end */
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 100%
   );
 }
 
-/* --- Premium Card (Light Mode) ----------------------------------------
-   Transforms the dark glass card into a frosted white glass panel.
-   The sky background flows through cleanly via high-blur backdrop-filter.
-   Border is set to transparent because the ::before gradient overlay
-   handles the visible border via the mask-composite technique. */
+/* --- Premium Card (Light Mode) — MOSS / SYSTEM Soft UI Ivory Card ----- */
 body.light-mode .premium-card {
-  /* Highly opaque white glass for excellent readability and eye comfort */
-  background: rgba(255, 255, 255, 0.92) !important;
-  border: 1px solid rgba(139, 92, 246, 0.14) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-  /* Light-mode specular highlights: brighter white edges, soft violet shadow */
+  background: linear-gradient(145deg, #FAF8F4 0%, #F4F1EA 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),      
-    0 8px 24px -5px rgba(139, 92, 246, 0.08),
-    0 4px 12px -2px rgba(0, 0, 0, 0.03) !important; 
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -4px -4px 10px rgba(255, 255, 255, 0.8),
+    5px 7px 16px rgba(168, 162, 148, 0.26) !important;
   transition: 
-    transform 0.45s cubic-bezier(0.25, 1, 0.5, 1),
-    box-shadow 0.45s cubic-bezier(0.25, 1, 0.5, 1),
+    box-shadow 0.3s ease,
     border-color 0.3s ease,
     background-color 0.3s ease !important;
 }
 
-/* Light mode default border — white gradient for a subtle frosted edge */
 body.light-mode .premium-card::before {
-  opacity: 0.85;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.85) 0%,    /* Bright white */
-    rgba(255, 255, 255, 0.45) 100%   /* Softer white */
-  ) !important;
-  transition: opacity 0.4s ease, background 0.4s ease !important;
+  opacity: 0 !important;
+  background: none !important;
 }
 
-/* Remove the blue bottom glow in light mode — keeps cards clean and airy
-   rather than adding unnecessary color beneath the frosted glass */
 body.light-mode .premium-card::after {
   display: none !important;
 }
 
-/* Light mode card hover — increased opacity and enhanced highlights */
+/* Hover without transform/scale so card text stays 100% razor-sharp */
 body.light-mode .premium-card:hover {
-  /* Solid white on hover for a "focusing" effect */
-  background: #ffffff !important;
-  border-color: rgba(139, 92, 246, 0.35) !important;
-  transform: translateY(-4px) scale(1.008) !important;
+  background: linear-gradient(145deg, #FCFBF8 0%, #F7F4ED 100%) !important;
+  border-color: rgba(36, 70, 46, 0.18) !important;
+  transform: none !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),        
-    0 16px 40px -10px rgba(139, 92, 246, 0.14),       
-    0 0 25px -5px rgba(139, 92, 246, 0.1) !important; 
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -5px -5px 12px rgba(255, 255, 255, 0.88),
+    7px 10px 20px rgba(168, 162, 148, 0.32) !important;
 }
 
-/* Light mode gradient border reveal on hover — switches from white to a
-   purple → indigo → blue gradient for a colorful accent effect */
 body.light-mode .premium-card:hover::before {
-  opacity: 1;
-  background: linear-gradient(
-    135deg,
-    rgba(139, 92, 246, 0.45) 0%,     /* Soft Purple */
-    rgba(99, 102, 241, 0.4) 50%,     /* Soft Indigo */
-    rgba(59, 130, 246, 0.45) 100%    /* Soft Blue */
-  ) !important;
+  opacity: 0 !important;
+  background: none !important;
 }
 
-/* --- Secondary CTA hover (Light Mode) ---------------------------------
-   In light mode, the secondary button has a light/white background with
-   dark text. The dark-navy hover from dark mode would clash badly here.
-   Override: keep background semi-transparent white, tint with indigo,
-   and keep text DARK so contrast remains high on the light surface. */
+/* --- Secondary CTA hover (Light Mode) --------------------------------- */
 body.light-mode .hero-cta-secondary:hover {
-  background: rgba(99, 102, 241, 0.08) !important;  /* Very soft indigo tint */
-  border-color: rgba(99, 102, 241, 0.45) !important; /* Visible indigo border */
-  box-shadow: 0 0 16px rgba(99, 102, 241, 0.15);     /* Subtle indigo glow */
-  color: #4338ca !important;  /* Deep indigo text — readable on light bg */
+  background: rgba(140, 166, 134, 0.16) !important;
+  border-color: rgba(36, 70, 46, 0.35) !important;
+  box-shadow: -3px -3px 8px rgba(255, 255, 255, 0.85), 4px 5px 12px rgba(168, 162, 148, 0.28);
+  color: #24462E !important;
   transform: translateY(-1px);
 }
 
-/* --- Primary CTA (Light Mode) -----------------------------------------
-   The filled gradient button always has a colored purple/indigo background,
-   so white text is correct in both modes. This rule is a safeguard to
-   prevent any inherited light-mode text color from overriding. */
+/* --- Primary CTA (Light Mode) ----------------------------------------- */
 body.light-mode .hero-cta-primary,
 body.light-mode .hero-cta-primary:hover {
-  color: #ffffff !important;
+  background: linear-gradient(135deg, #24462E, #2E563A) !important;
+  color: #FAF8F4 !important;
 }

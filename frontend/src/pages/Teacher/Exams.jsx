@@ -21,6 +21,9 @@ import {
 } from 'lucide-react';
 import Card from '../../components/Card';
 import { useAdminData } from '../../contexts/AdminDataContext';
+import { useAuth } from '../../contexts/AuthContext';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 // ----------------------------------------------------------------------------
 // 1. MOCK DATA: TEACHER'S SCHEDULED EXAMS DATABASE
@@ -139,7 +142,11 @@ export default function TeacherExams() {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const { examSessions = [] } = useAdminData() || {};
+  const { examSessions = [], batches = [], addNotice } = useAdminData() || {};
+  const { user } = useAuth();
+  const teacherName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || user?.username || 'Course Instructor');
 
   // Real database published exam sessions
   const dbExamsList = useMemo(() => {
@@ -187,13 +194,24 @@ export default function TeacherExams() {
       const matchesCategory = activeCategory === 'All' || exam.category === activeCategory;
       const matchesSemester = semesterFilter === 'All' || exam.semester === semesterFilter;
       const matchesBatch = batchFilter === 'All' || exam.batch === batchFilter;
-      const matchesSearch = exam.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                            exam.semester.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                            exam.batch.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch = (exam.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                            (exam.semester || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                            (exam.batch || '').toLowerCase().includes(searchQuery.toLowerCase());
       
       return matchesCategory && matchesSemester && matchesBatch && matchesSearch;
     });
-  }, [activeCategory, semesterFilter, batchFilter, searchQuery]);
+  }, [allExamsList, activeCategory, semesterFilter, batchFilter, searchQuery]);
+
+  const availableExamSemesters = useMemo(() => {
+    return Array.from(new Set(allExamsList.map(e => e.semester).filter(Boolean))).sort();
+  }, [allExamsList]);
+
+  const availableExamBatches = useMemo(() => {
+    return Array.from(new Set([
+      ...(batches || []).map(b => b.name),
+      ...allExamsList.map(e => e.batch)
+    ].filter(Boolean))).sort();
+  }, [batches, allExamsList]);
 
   // Compute total statistics
   const statistics = useMemo(() => {
@@ -203,35 +221,75 @@ export default function TeacherExams() {
     return { total, active, upcoming };
   }, [filteredExams]);
 
-  // PDF Downloader simulation
-  const downloadRoutine = (title) => {
-    if (isDownloading) return;
+  // Real PDF Routine Downloader using jsPDF + autoTable
+  const downloadRoutine = (examObj) => {
+    if (isDownloading || !examObj) return;
     setIsDownloading(true);
-    setDownloadProgress(5);
+    setDownloadProgress(35);
 
-    const interval = setInterval(() => {
-      setDownloadProgress((prev) => {
-        if (prev >= 95) {
-          clearInterval(interval);
-          return 95;
-        }
-        return prev + 15;
+    try {
+      const doc = new jsPDF('landscape', 'pt', 'a4');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text('QGENIX UNIVERSITY — EXAMINATION ROUTINE', 40, 40);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text(`Exam: ${examObj.title}`, 40, 62);
+      doc.text(`Category: ${examObj.category}  |  Batch: ${examObj.batch}  |  Semester: ${examObj.semester}  |  Dates: ${examObj.dateRange}`, 40, 78);
+
+      const rows = (examObj.schedule || []).map(slot => [
+        slot.code || '-',
+        slot.subject || '-',
+        slot.date || '-',
+        slot.time || '-',
+        slot.duration || '-',
+        slot.room || '-',
+        slot.invigilator || '-',
+        slot.status || 'Scheduled'
+      ]);
+
+      autoTable(doc, {
+        startY: 95,
+        head: [['Code', 'Subject', 'Date', 'Time', 'Duration', 'Room', 'Invigilator', 'Status']],
+        body: rows.length > 0 ? rows : [['-', 'No routine slots available', '-', '-', '-', '-', '-', '-']],
+        styles: { fontSize: 9, cellPadding: 6 },
+        headStyles: { fillColor: [99, 102, 241] }
       });
-    }, 120);
 
-    setTimeout(() => {
-      clearInterval(interval);
+      const safeName = (examObj.title || 'Exam_Routine').replace(/[^a-z0-9]+/gi, '_');
+      doc.save(`${safeName}.pdf`);
       setDownloadProgress(100);
+      triggerToast(`Downloaded PDF routine for "${examObj.title}"`);
+    } catch (err) {
+      console.error('Exam routine PDF export failed:', err);
+      triggerToast('Failed to generate routine PDF.');
+    } finally {
       setTimeout(() => {
         setIsDownloading(false);
-        triggerToast(`Successfully exported PDF routine for "${title}"`);
-      }, 200);
-    }, 1000);
+        setDownloadProgress(0);
+      }, 300);
+    }
   };
 
-  // Notify students simulation
-  const notifyStudents = (examTitle, batch, semester) => {
-    triggerToast(`Sent exam routine notification to ${batch} (${semester}) for "${examTitle}"`);
+  // Real Student Notification via DB Notice Board
+  const notifyStudents = async (examTitle, batch, semester) => {
+    try {
+      if (addNotice) {
+        await addNotice({
+          title: `Exam Schedule Reminder: ${examTitle}`,
+          category: 'Academic',
+          audience: 'All Students & Teachers',
+          priority: 'High',
+          pinned: true,
+          author: teacherName,
+          content: `Reminder for ${batch} (${semester}): Please review the published examination schedule for "${examTitle}" in your Exam Center / Routine portal and report 15 minutes prior to start time.`
+        });
+      }
+      triggerToast(`Sent exam routine notice to ${batch} (${semester}) for "${examTitle}"`);
+    } catch (err) {
+      triggerToast('Failed to send exam notification.');
+    }
   };
 
   return (
@@ -522,9 +580,9 @@ export default function TeacherExams() {
                           style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
                         >
                           <option value="All" style={{ background: 'var(--bg-primary)' }}>All Semesters</option>
-                          <option value="4th Semester" style={{ background: 'var(--bg-primary)' }}>4th Semester</option>
-                          <option value="5th Semester" style={{ background: 'var(--bg-primary)' }}>5th Semester</option>
-                          <option value="6th Semester" style={{ background: 'var(--bg-primary)' }}>6th Semester</option>
+                          {availableExamSemesters.map(sem => (
+                            <option key={sem} value={sem} style={{ background: 'var(--bg-primary)' }}>{sem}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -540,9 +598,9 @@ export default function TeacherExams() {
                           style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
                         >
                           <option value="All" style={{ background: 'var(--bg-primary)' }}>All Batches</option>
-                          <option value="Batch 20" style={{ background: 'var(--bg-primary)' }}>Batch 20</option>
-                          <option value="Batch 21" style={{ background: 'var(--bg-primary)' }}>Batch 21</option>
-                          <option value="Batch 22" style={{ background: 'var(--bg-primary)' }}>Batch 22</option>
+                          {availableExamBatches.map(b => (
+                            <option key={b} value={b} style={{ background: 'var(--bg-primary)' }}>{b}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -578,7 +636,7 @@ export default function TeacherExams() {
                 </p>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '20px' }}>
                 {filteredExams.map((exam) => {
                   const isUpcoming = exam.status === 'Upcoming';
                   const isActive = exam.status === 'Active';
@@ -695,7 +753,7 @@ export default function TeacherExams() {
 
                   {/* Export PDF Button */}
                   <button
-                    onClick={() => downloadRoutine(selectedExam.title)}
+                    onClick={() => downloadRoutine(selectedExam)}
                     disabled={isDownloading}
                     className="btn btn-primary"
                     style={{

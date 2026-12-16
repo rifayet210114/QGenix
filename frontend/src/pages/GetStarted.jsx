@@ -165,14 +165,7 @@ export default function GetStarted() {
       <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
 
         {/* ── Navbar ─────────────────────────────────────── */}
-        <header style={{
-          padding: '20px 48px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          borderBottom: '1px solid var(--border-color)',
-          backdropFilter: 'blur(12px)',
-        }}>
+        <header className="public-header" style={{ backdropFilter: 'blur(12px)' }}>
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', color: 'inherit' }}>
             <div style={{
               width: '36px', height: '36px', borderRadius: '8px',
@@ -198,7 +191,7 @@ export default function GetStarted() {
               background: 'linear-gradient(135deg, rgba(139,92,246,0.18) 0%, rgba(59,130,246,0.14) 100%)',
               border: '1px solid rgba(139,92,246,0.35)',
               borderRadius: '24px',
-              padding: '48px 40px',
+              padding: 'clamp(24px, 5vw, 48px) clamp(18px, 4vw, 40px)',
               textAlign: 'center',
               marginBottom: '64px',
               position: 'relative',
@@ -348,7 +341,7 @@ export default function GetStarted() {
             {/* ── Pricing Cards ───────────────────────────── */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
               gap: '24px',
               marginBottom: '72px',
             }}>
@@ -375,11 +368,9 @@ export default function GetStarted() {
         </main>
 
         {/* ── Footer strip ───────────────────────────────── */}
-        <footer style={{
+        <footer className="public-header" style={{
           borderTop: '1px solid var(--border-color)',
-          padding: '24px 48px',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          flexWrap: 'wrap', gap: '12px',
+          borderBottom: 'none',
           color: 'var(--text-muted)', fontSize: '0.84rem',
         }}>
           <span>© 2025 QGenix AI. All rights reserved.</span>
@@ -395,17 +386,18 @@ export default function GetStarted() {
       {/* ── Inline styles for light-mode & hover effects ── */}
       <style>{`
         body.light-mode .pricing-card {
-          background: rgba(255,255,255,0.85) !important;
-          border-color: rgba(0,0,0,0.10) !important;
+          background: linear-gradient(145deg, #FAF8F4 0%, #F4F1EA 100%) !important;
+          border-color: rgba(255, 255, 255, 0.85) !important;
+          box-shadow: -5px -5px 14px rgba(255, 255, 255, 0.85), 6px 8px 18px rgba(168, 162, 148, 0.28) !important;
         }
         body.light-mode .pricing-card:hover {
-          border-color: var(--accent-primary) !important;
+          border-color: rgba(36, 70, 46, 0.22) !important;
         }
         body.light-mode .pricing-feature-text {
-          color: #374151 !important;
+          color: #1F2421 !important;
         }
         body.light-mode .pricing-feature-muted {
-          color: #9CA3AF !important;
+          color: #7A827B !important;
         }
         @keyframes floatBadge {
           0%, 100% { transform: translateY(0); }

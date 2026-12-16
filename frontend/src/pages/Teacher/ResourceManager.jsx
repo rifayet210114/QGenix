@@ -433,6 +433,7 @@ export default function ResourceManager() {
       {/* ======= DRAG & DROP UPLOAD AREA ======= */}
       <Card>
         <div
+          className={`resource-dropzone ${dragActive ? 'is-drag-active' : ''}`}
           onDragEnter={handleDrag}
           onDragOver={handleDrag}
           onDragLeave={handleDrag}
@@ -450,7 +451,7 @@ export default function ResourceManager() {
           onClick={() => fileInputRef.current && fileInputRef.current.click()}
         >
           {/* Cloud upload icon with vibrant ambient glow */}
-          <div style={{
+          <div className="resource-cloud-badge" style={{
             width: '72px',
             height: '72px',
             borderRadius: '50%',
@@ -461,7 +462,7 @@ export default function ResourceManager() {
             margin: '0 auto 16px',
             border: '1px solid rgba(139, 92, 246, 0.3)'
           }}>
-            <UploadCloud size={38} color="#A78BFA" />
+            <UploadCloud size={38} color="var(--accent-primary)" />
           </div>
 
           <h3 style={{ marginBottom: '8px', fontSize: '1.25rem', fontWeight: 800 }}>Drag & Drop Study Materials</h3>
@@ -514,6 +515,7 @@ export default function ResourceManager() {
             </select>
             {!loadingAllocations && allocatedCourses.length > 0 && (
               <span
+                className="resource-allocated-pill"
                 style={{
                   fontSize: '0.7rem',
                   padding: '2px 7px',
@@ -603,10 +605,11 @@ export default function ResourceManager() {
                   <button
                     key={type}
                     type="button"
+                    className={`resource-format-tab ${fileTypeFilter === type ? 'is-active' : ''}`}
                     onClick={() => setFileTypeFilter(type)}
                     style={{
                       border: 'none',
-                      background: fileTypeFilter === type ? 'rgba(139, 92, 246, 0.4)' : 'transparent',
+                      background: fileTypeFilter === type ? 'var(--accent-primary)' : 'transparent',
                       color: fileTypeFilter === type ? '#ffffff' : 'var(--text-muted)',
                       fontSize: '0.72rem',
                       fontWeight: fileTypeFilter === type ? 700 : 500,
@@ -654,7 +657,7 @@ export default function ResourceManager() {
               return (
                 <div
                   key={file.id}
-                  className="hover-lift"
+                  className="resource-list-row"
                   onClick={() => handleOpenFullscreen(file)}
                   style={{
                     padding: '16px 20px',
@@ -666,15 +669,7 @@ export default function ResourceManager() {
                     justifyContent: 'space-between',
                     cursor: 'pointer',
                     transition: 'all 0.2s ease',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = 'rgba(139, 92, 246, 0.4)';
-                    e.currentTarget.style.background = 'rgba(30, 41, 59, 0.7)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = 'var(--border-color)';
-                    e.currentTarget.style.background = 'var(--bg-secondary)';
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
                   }}
                   title="Click to view full document in Full Screen"
                 >
@@ -731,7 +726,7 @@ export default function ResourceManager() {
                     <button
                       type="button"
                       onClick={() => handleOpenFullscreen(file)}
-                      className="btn btn-secondary"
+                      className="btn btn-secondary resource-fullscreen-btn"
                       style={{
                         padding: '6px 12px',
                         fontSize: '0.75rem',

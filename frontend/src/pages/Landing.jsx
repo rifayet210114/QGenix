@@ -15,12 +15,12 @@ export default function Landing() {
       {/* Page Content Container */}
       <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
         {/* Header */}
-        <header style={{ padding: '24px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)' }}>
+        <header className="public-header">
           <div className="flex items-center gap-2">
             <BrainCircuit color="var(--accent-primary)" size={32} />
             <h2 style={{ margin: 0, fontWeight: 700, letterSpacing: '-0.02em' }}>QGenix</h2>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4" style={{ flexWrap: 'wrap', gap: '10px' }}>
             <ThemeToggle />
             <Link to="/login" className="btn btn-secondary hero-cta-secondary">Login</Link>
             <Link to="/get-started" className="btn btn-primary hero-cta-primary">Get Started</Link>
@@ -28,21 +28,21 @@ export default function Landing() {
         </header>
         
         {/* Hero */}
-        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 24px', textAlign: 'center', position: 'relative' }}>
+        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', textAlign: 'center', position: 'relative' }}>
           {/* Spotlight behind hero */}
           <div className="hero-spotlight"></div>
 
           {/* <div className="badge badge-primary animate-fade-in" style={{ marginBottom: '24px', padding: '6px 12px' }}>Platform v2.0 Live</div> */}
           
-          <h1 className="animate-fade-in" style={{ fontSize: '4rem', marginBottom: '24px', maxWidth: '800px', lineHeight: 1.1, fontWeight: 800, letterSpacing: '-0.03em' }}>
+          <h1 className="animate-fade-in landing-hero-title">
             Next-Gen <span className="text-gradient"> Examination</span> <br />&<br /> Analytics Platform
           </h1>
           
-          <p className="animate-fade-in" style={{ fontSize: '1.2rem', color: 'var(--text-secondary)', maxWidth: '600px', marginBottom: '40px', animationDelay: '0.1s' }}>
+          <p className="animate-fade-in" style={{ fontSize: '1.15rem', color: 'var(--text-secondary)', maxWidth: '600px', marginBottom: '36px', animationDelay: '0.1s' }}>
             Automate assessments, generate questions from your materials instantly, and track micro-topic performance with AI precision.
           </p>
           
-          <div className="flex gap-6 animate-fade-in" style={{ animationDelay: '0.2s', zIndex: 5 }}>
+          <div className="flex gap-6 animate-fade-in" style={{ animationDelay: '0.2s', zIndex: 5, flexWrap: 'wrap', justifyContent: 'center', gap: '14px' }}>
             <Link to="/get-started" className="btn btn-primary hero-cta-primary" style={{ padding: '12px 32px', fontSize: '1.1rem' }}>Start Free Trial</Link>
             <a href="#features" className="btn btn-secondary hero-cta-secondary" style={{ padding: '12px 32px', fontSize: '1.1rem' }}>Explore Features</a>
           </div>

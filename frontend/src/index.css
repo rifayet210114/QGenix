@@ -38,32 +38,30 @@
 
 :root {
 
-  /* ----- Colour Palette: Dark Mode (default) ----- */
+  /* ----- Colour Palette: Dark Mode (CMSolutions Carbon Matte + Coral Orange) ----- */
 
-  /* Primary background — near-black deep navy used for the page canvas */
-  --bg-primary: #0B1120;
-  /* Secondary background — translucent dark blue for cards and panels */
-  --bg-secondary: rgba(22, 30, 49, 0.7);
-  /* Tertiary background — slightly lighter, used for nested containers */
-  --bg-tertiary: rgba(30, 41, 59, 0.7);
+  /* Primary background — deep matte obsidian charcoal */
+  --bg-primary: #121212;
+  /* Secondary background — matte graphite surface for cards and panels */
+  --bg-secondary: #1A1A1A;
+  /* Tertiary background — slightly lighter charcoal for nested rows and tabs */
+  --bg-tertiary: #232323;
 
-  /* High-contrast white for headings and primary body text */
-  --text-primary: #f8fafc;
-  /* Muted cool grey for secondary / supporting text */
-  --text-secondary: #94a3b8;
-  /* Even more subdued grey for hints, placeholders, and disabled text */
-  --text-muted: #64748b;
+  /* Crisp white headings & neutral ash-grey supporting text */
+  --text-primary: #F5F5F5;
+  --text-secondary: #A3A3A3;
+  --text-muted: #737373;
 
-  /* Accent colours — vibrant neon tones used for interactive elements */
-  --accent-primary: #8B5CF6;   /* Neon Purple — brand colour, CTAs, active states */
-  --accent-secondary: #3B82F6; /* Bright Blue — links, secondary actions */
-  --accent-success: #10B981;   /* Emerald/Teal — success badges, positive metrics */
-  --accent-danger: #ef4444;    /* Red — errors, destructive actions */
-  --accent-warning: #f59e0b;   /* Amber — warnings, pending states */
+  /* Accent colours — Eye-soothing Muted Sage-Eucalyptus matching Matte Obsidian bg */
+  --accent-primary: #6E9F8B;   /* Soft Sage-Teal — calm readability without glare */
+  --accent-secondary: #8FB8A7; /* Soft Mist-Sage — gentle secondary accents */
+  --accent-success: #4ADE80;   /* Calm emerald — positive deltas, active badges */
+  --accent-danger: #EF4444;    /* Red — errors, destructive actions */
+  --accent-warning: #EAB308;   /* Soft warm amber — warnings, pending states */
 
-  /* Border colours — very low-opacity white for subtle separation on dark bg */
-  --border-color: rgba(255, 255, 255, 0.08);
-  --border-color-light: rgba(255, 255, 255, 0.15);
+  /* Border colours — subtle hairline white separation on matte charcoal */
+  --border-color: rgba(255, 255, 255, 0.07);
+  --border-color-light: rgba(255, 255, 255, 0.14);
 
   /* ----- Typography ----- */
 
@@ -71,21 +69,18 @@
   --font-sans: 'Inter', sans-serif;
   --font-heading: 'Outfit', sans-serif;
 
-  /* ----- Shadows & Glassmorphism ----- */
+  /* ----- Surface Shadows & Elevation ----- */
 
-  /* Glass panel base: translucent dark fill with blur */
-  --glass-bg: rgba(22, 30, 49, 0.55);
-  /* Glass panel border — single-pixel white at very low opacity */
-  --glass-border: 1px solid rgba(255, 255, 255, 0.08);
-  /* Glass panel drop-shadow — deep, diffuse black shadow */
-  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+  --glass-bg: #1A1A1A;
+  --glass-border: 1px solid rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
 
   /* General-purpose elevation shadows (sm → lg depth) */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  /* Purple neon glow used on primary button hover & focus effects */
-  --shadow-glow: 0 0 25px rgba(139, 92, 246, 0.35);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 10px -2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 24px -6px rgba(0, 0, 0, 0.5);
+  /* Subtle sage glow used on primary button hover */
+  --shadow-glow: 0 6px 18px rgba(110, 159, 139, 0.24);
 
   /* ----- Spacing Scale ----- */
   /* 4px-based spacing tokens used for padding, margin, and gap */
@@ -114,24 +109,29 @@
    ========================================================================= */
 
 body.light-mode {
-  /* Backgrounds shift from dark navy to soft light slate / white */
-  --bg-primary: #f8fafc;  /* Softer, premium off-white (Slate 50) */
-  --bg-secondary: #ffffff; /* Solid white for cards and layout blocks */
-  --bg-tertiary: #f1f5f9;  /* Slate 100 for nested panels */
+  /* MOSS / SYSTEM Soft UI Palette — Ivory, Forest, Sage & Ink */
+  --bg-primary: #F5F3EE;   /* Warm Ivory canvas */
+  --bg-secondary: #F9F7F2; /* Tactile Ivory card surface */
+  --bg-tertiary: #EFECE5;  /* Soft muted Ivory for recessed fields */
 
-  /* Text becomes dark navy / charcoal for readability on white */
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;  /* unchanged — neutral grey works in both modes */
+  /* Ink typography contrast (color only — typography unchanged) */
+  --text-primary: #1F2421;   /* Ink charcoal */
+  --text-secondary: #4E5650; /* Warm slate-moss */
+  --text-muted: #7A827B;     /* Muted sage-grey */
 
-  /* Borders switch to soft brand-colored violet instead of dark lines */
-  --border-color: rgba(139, 92, 246, 0.08);
-  --border-color-light: rgba(139, 92, 246, 0.12);
+  /* Forest & Sage accent palette */
+  --accent-primary: #24462E;   /* Forest */
+  --accent-secondary: #8CA686; /* Sage */
+  --accent-success: #2D6A4F;   /* Deep Forest Emerald */
 
-  /* Glass panels become highly opaque soft white with beautiful shadows */
-  --glass-bg: rgba(255, 255, 255, 0.92);
-  --glass-border: 1px solid rgba(139, 92, 246, 0.14);
-  --glass-shadow: 0 8px 30px -5px rgba(139, 92, 246, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
+  /* Subtle warm borders */
+  --border-color: rgba(31, 36, 33, 0.07);
+  --border-color-light: rgba(36, 70, 46, 0.18);
+
+  /* Soft UI surface & dual shadows */
+  --glass-bg: #F9F7F2;
+  --glass-border: 1px solid rgba(255, 255, 255, 0.8);
+  --glass-shadow: -5px -5px 14px rgba(255, 255, 255, 0.85), 6px 8px 18px rgba(168, 162, 148, 0.28);
 }
 
 
@@ -234,36 +234,25 @@ a:hover {
    - Elegant hover lift (-4px), scale (1.008) and blue-violet glow */
 .glass-panel {
   position: relative;
-  background: linear-gradient(
-    135deg,
-    rgba(10, 20, 42, 0.42) 0%,
-    rgba(6, 12, 28, 0.52) 100%
-  );
-  backdrop-filter: blur(36px) saturate(210%);
-  -webkit-backdrop-filter: blur(36px) saturate(210%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 20px;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.14),
-    inset 0 12px 24px rgba(255, 255, 255, 0.02),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
-    0 8px 32px -8px rgba(0, 0, 0, 0.45);
+  background: #1A1A1A;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5);
   transition:
-    transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-    box-shadow 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-    border-color 0.3s ease;
-  will-change: transform;
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
 }
 
-/* Hover micro-interaction for all glass panels and cards */
+/* Hover micro-interaction for all dark cards */
 .glass-panel:hover {
-  transform: translateY(-4px) scale(1.008);
-  border-color: rgba(99, 170, 255, 0.38);
+  background: #212121;
+  border-color: rgba(110, 159, 139, 0.3);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
-    inset 0 16px 32px rgba(255, 255, 255, 0.05),
-    0 16px 40px -12px rgba(0, 0, 0, 0.6),
-    0 0 30px -5px rgba(40, 110, 240, 0.22);
+    0 12px 30px -8px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(110, 159, 139, 0.1);
 }
 
 /* ---------- 6b. Gradient Text ---------- */
@@ -297,37 +286,36 @@ a:hover {
 /* Primary button — gradient fill (purple → blue) with a medium elevation
    shadow.  On hover it gains a purple glow and lifts 1 px. */
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-  color: white;
-  box-shadow: var(--shadow-md);
+  background: linear-gradient(135deg, #3B6957, #4B7D69);
+  color: #F5F5F5;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .btn-primary:hover {
+  background: linear-gradient(135deg, #497D68, #5A8E79);
   box-shadow: var(--shadow-glow);
   transform: translateY(-1px);
 }
 
-/* Secondary button — filled with the secondary background colour and a
-   thin border.  On hover the background darkens slightly. */
+/* Secondary button — matte charcoal surface with subtle border */
 .btn-secondary {
-  background: var(--bg-secondary);
+  background: #232323;
   color: var(--text-primary);
-  border: 1px solid var(--border-color);
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .btn-secondary:hover {
-  background: var(--bg-tertiary);
-  border-color: var(--border-color-light);
+  background: #2C2C2C;
+  border-color: rgba(110, 159, 139, 0.32);
 }
 
 /* ---------- 6d. Input Fields ---------- */
 
-/* Standard text input — full-width, dark-filled with a subtle border.
-   Focus state highlights with the brand purple and a faint ring. */
+/* Standard text input — matte dark fill with soft sage focus ring */
 .input-field {
   width: 100%;
   padding: var(--spacing-3) var(--spacing-4);
-  background: var(--bg-primary);
+  background: #141414;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   color: var(--text-primary);
@@ -338,8 +326,7 @@ a:hover {
 .input-field:focus {
   outline: none;
   border-color: var(--accent-primary);
-  /* 2 px indigo ring around the input to indicate focus (accessible) */
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 0 0 2px rgba(110, 159, 139, 0.2);
 }
 
 
@@ -364,19 +351,19 @@ a:hover {
 .gap-8 { gap: var(--spacing-8); }   /* 32px */
 
 /* ----- Sizing ----- */
+.hidden { display: none; }
+.inline-flex { display: inline-flex; }
+.items-stretch { align-items: stretch; }
 .w-full { width: 100%; }
 .h-full { height: 100%; }
 
 
 /* =========================================================================
-   SECTION 8 — GRID SYSTEM
-   =========================================================================
-   Simple responsive grid utilities.
-   Mobile-first: on screens ≤ 768 px the md: prefixed classes collapse
-   to fewer columns.
+   SECTION 8 — MOBILE-FIRST RESPONSIVE GRID SYSTEM
    ========================================================================= */
 
 .grid { display: grid; }
+.grid > * { min-width: 0; }
 .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
 .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -384,24 +371,28 @@ a:hover {
 .grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
-/* Responsive grid overrides */
+@media (min-width: 640px) {
+  .sm\:inline-flex { display: inline-flex !important; }
+  .sm\:flex { display: flex !important; }
+  .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+@media (min-width: 768px) {
+  .md\:grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)) !important; }
+  .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+
 @media (min-width: 1024px) {
-  .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .lg\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
-
-@media (min-width: 641px) and (max-width: 1023px) {
-  .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-/* Responsive overrides — kick in at tablet breakpoint and below */
-@media (max-width: 768px) {
-  .md\:grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
-  .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-\[1\.2fr_1\.8fr\] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr) !important; }
+  .lg\:grid-cols-\[1\.5fr_1fr\] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) !important; }
+  .lg\:grid-cols-\[1\.8fr_1\.2fr\] { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.2fr) !important; }
 }
 
 
@@ -439,8 +430,9 @@ a:hover {
 .dashboard-container {
   display: flex;
   height: 100vh;
-  width: 100vw;
-  max-width: 100vw;
+  height: 100dvh;
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
 }
 
@@ -478,10 +470,10 @@ a:hover {
   justify-content: space-between;
 }
 
-/* Light-mode header override — uses a distinct pale blue-grey tint so the
-   header is visually separated from the white content area below it. */
+/* Light-mode header override — warm Ivory bar cleanly separated from content */
 body.light-mode .dashboard-header {
-  background-color: #eff3f7;
+  background-color: #F4F1EA;
+  border-bottom: 1px solid rgba(31, 36, 33, 0.07);
 }
 
 /* Scrollable content area — takes remaining vertical space, auto-scrolls
@@ -512,12 +504,12 @@ body.light-mode .dashboard-header {
   display: inline-flex;
 }
 
-/* Badge colour variants — tinted bg at 20 % opacity + solid text */
-.badge-success { background: rgba(16, 185, 129, 0.2); color: var(--accent-success); }
-.badge-warning { background: rgba(245, 158, 11, 0.2); color: var(--accent-warning); }
-.badge-danger  { background: rgba(239, 68, 68, 0.2);  color: var(--accent-danger); }
-.badge-primary { background: rgba(99, 102, 241, 0.2); color: var(--accent-primary); }
-.badge-info    { background: rgba(6, 182, 212, 0.2); color: #06B6D4; }
+/* Badge colour variants — tinted bg + crisp text */
+.badge-success { background: rgba(34, 197, 94, 0.16); color: #4ADE80; }
+.badge-warning { background: rgba(245, 158, 11, 0.16); color: #FBBF24; }
+.badge-danger  { background: rgba(239, 68, 68, 0.16);  color: #F87171; }
+.badge-primary { background: rgba(110, 159, 139, 0.16); color: #8FB8A7; }
+.badge-info    { background: rgba(255, 255, 255, 0.08); color: #D4D4D4; }
 
 
 /* =========================================================================
@@ -539,48 +531,50 @@ body.light-mode .dashboard-header {
   backdrop-filter: blur(2px);       /* Slight blur for depth separation */
 }
 
-/* Hamburger / mobile-menu button — hidden on desktop, shown on mobile */
+/* Hamburger / mobile-menu button — hidden on desktop, shown on tablet/mobile */
 .mobile-menu-btn {
   display: none;
   background: none;
   border: none;
   color: var(--text-primary);
   cursor: pointer;
-  padding: 0;
+  padding: 6px;
+  border-radius: 8px;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
-/* ----- Mobile breakpoint (≤ 768 px) ----- */
-@media (max-width: 768px) {
-  /* Show the hamburger icon */
+/* ----- Tablet & Mobile Sidebar Drawer (≤ 1024 px) ----- */
+@media (max-width: 1024px) {
   .mobile-menu-btn {
     display: flex;
   }
 
-  /* Sidebar slides off-screen to the left by default.  Position fixed so
-     it overlays the content rather than pushing it.  Theme transitions are
-     preserved alongside the slide animation. */
   .dashboard-sidebar {
     position: fixed;
     left: 0;
     top: 0;
     bottom: 0;
+    height: 100vh;
+    height: 100dvh;
     transform: translateX(-100%);
     transition: transform 0.3s ease, background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
-    z-index: 50;
+    z-index: 60;
   }
 
-  /* When the "open" class is toggled (via JS), slide the sidebar in */
   .dashboard-sidebar.open {
     transform: translateX(0);
   }
 
-  /* Show the dark overlay behind the sidebar */
   .sidebar-overlay {
     display: block;
+    z-index: 55;
   }
+}
 
+/* ----- Mobile breakpoint (≤ 768 px) ----- */
+@media (max-width: 768px) {
   /* Hide the desktop navbar title on mobile to save header space */
   .navbar-title {
     display: none;
@@ -596,17 +590,15 @@ body.light-mode .dashboard-header {
    create a floating, translucent appearance over the page background.
    ========================================================================= */
 
-/* Deep dark frosted glass background for the sidebar in dark mode */
+/* Matte charcoal sidebar in dark mode */
 .glass-sidebar {
-  background: rgba(11, 17, 32, 0.7) !important;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
+  background: #161616 !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
 }
 
-/* Individual sidebar navigation links — smooth transition,
-   generous rounding, and horizontal margin for visual breathing room. */
-/* [CHANGE: Added transparent borders and standard transition to prevent layout shifts and smooth transitions] */
+/* Individual sidebar navigation links */
 .sidebar-link {
   transition: background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1), 
               border-left-color 0.25s cubic-bezier(0.4, 0, 0.2, 1), 
@@ -616,48 +608,40 @@ body.light-mode .dashboard-header {
   border-radius: 12px;
   margin: 4px 12px;
   border-left: 3px solid transparent !important;
-  border-right: 3px solid transparent !important; /* Keeps padding and text alignment centered */
+  border-right: 3px solid transparent !important;
 }
 
-/* Hover — subtle background tint and a 4 px rightward nudge */
-/* [CHANGE: Restored original hover styles with custom smooth transitions] */
 .sidebar-link:hover {
-  background: rgba(255, 255, 255, 0.03) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #F5F5F5 !important;
   transform: translateX(4px) !important;
 }
 
-/* Active / selected link — gradient fill matching the brand palette, a
-   left-side accent bar, and a faint purple glow shadow to draw attention. */
-/* [CHANGE: Restored original clicked background and border behavior with smooth transition timing] */
+/* Active / selected link — matte elevated pill with Soft Sage accent bar & crisp white text */
 .sidebar-link-active {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(59, 130, 246, 0.1)) !important;
-  color: #c084fc !important;                     /* Light purple text */
-  border-left-color: #8B5CF6 !important;         /* Smoothly transition active left border color */
-  box-shadow: 0 0 15px rgba(139, 92, 246, 0.15);
+  background: #242424 !important;
+  color: #F5F5F5 !important;
+  border-left-color: #6E9F8B !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.3);
   font-weight: 600 !important;
 }
 
 
 /* =========================================================================
    SECTION 14 — GLOWING BUTTONS
-   =========================================================================
-   Specialty button styles with neon glow effects, used on prominent CTAs
-   like "Generate with AI" or "Start Exam".
    ========================================================================= */
 
-/* ----- Purple Glow Button ----- */
-/* Solid purple gradient fill with a purple box-shadow glow.
-   On hover the glow intensifies and the button lifts slightly. */
 .glow-purple-btn {
-  background: linear-gradient(135deg, #8B5CF6, #6D28D9) !important;
-  box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
-  transition: all 0.3s ease;
-  color: white !important;
+  background: linear-gradient(135deg, #3B6957, #4B7D69) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: all 0.25s ease;
+  color: #F5F5F5 !important;
   border: none !important;
 }
 
 .glow-purple-btn:hover {
-  box-shadow: 0 0 25px rgba(139, 92, 246, 0.6);  /* Stronger glow */
+  background: linear-gradient(135deg, #497D68, #5A8E79) !important;
+  box-shadow: 0 6px 20px rgba(110, 159, 139, 0.28);
   transform: translateY(-1px);
 }
 
@@ -712,16 +696,14 @@ body.light-mode .dashboard-header {
    stroke-dasharray controls the arc length (circumference of r=54 circle). */
 .countdown-ring-glow {
   stroke: url(#ring-gradient);
-  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.6));
-  stroke-dasharray: 339.292;  /* 2 × π × 54 ≈ 339.29 */
+  filter: drop-shadow(0 0 6px rgba(110, 159, 139, 0.35));
+  stroke-dasharray: 339.292;
   animation: countdown-pulse 4s infinite ease-in-out;
 }
 
-/* Pulsing glow — alternates between a soft purple and a brighter blue
-   drop-shadow every 4 seconds to draw subtle attention. */
 @keyframes countdown-pulse {
-  0%, 100% { filter: drop-shadow(0 0 4px rgba(139, 92, 246, 0.5)); }
-  50%      { filter: drop-shadow(0 0 12px rgba(59, 130, 246, 0.8)); }
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(110, 159, 139, 0.25)); }
+  50%      { filter: drop-shadow(0 0 8px rgba(143, 184, 167, 0.45)); }
 }
 
 
@@ -754,12 +736,11 @@ body.light-mode .dashboard-header {
 
 /* Tooltip container — dark translucent panel with blur and a deep shadow */
 .custom-recharts-tooltip {
-  background: rgba(15, 23, 42, 0.9) !important;
+  background: #1E1E1E !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
   border-radius: 8px;
   padding: 8px 12px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.65);
 }
 
 /* Tooltip title/label — bold white text at the top of the tooltip */
@@ -786,10 +767,9 @@ body.light-mode .dashboard-header {
   background-clip: text;
 }
 
-/* Light mode — high-contrast navy-to-indigo gradient so the logo
-   remains legible on the bright sidebar background. */
+/* Light mode — Ink-to-Forest gradient for brand text on Ivory sidebar */
 body.light-mode .sidebar-logo-text {
-  background: linear-gradient(135deg, #0f172a, #4f46e5) !important;
+  background: linear-gradient(135deg, #1F2421, #24462E) !important;
   -webkit-background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
   background-clip: text !important;
@@ -806,47 +786,43 @@ body.light-mode .sidebar-logo-text {
 
 /* ----- Sidebar ----- */
 
-/* Sidebar glass becomes translucent white with softer borders */
+/* Sidebar uses warm Ivory surface with soft divider */
 body.light-mode .glass-sidebar {
-  background: rgba(255, 255, 255, 0.75) !important;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-right: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: #F4F1EA !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right: 1px solid rgba(31, 36, 33, 0.07) !important;
 }
 
-/* Sidebar link hover — very faint dark tint instead of white */
-/* [CHANGE: Restored original light mode hover styling] */
+/* Sidebar link hover — subtle warm stone tint */
 body.light-mode .sidebar-link:hover {
-  background: rgba(0, 0, 0, 0.02) !important;
+  background: rgba(36, 70, 46, 0.05) !important;
 }
 
-/* Active link — lighter purple gradient, deeper purple text colour,
-   and reduced shadow intensity so it doesn't overpower the bright bg. */
-/* [CHANGE: Restored original light mode active styles for seamless color fade] */
+/* Active link — soft Sage tint, Forest green text & left bar */
 body.light-mode .sidebar-link-active {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(59, 130, 246, 0.06)) !important;
-  color: #6D28D9 !important;
-  border-left-color: #8B5CF6 !important;
+  background: rgba(140, 166, 134, 0.22) !important;
+  color: #24462E !important;
+  border-left-color: #24462E !important;
   border-right: none !important;
-  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.06);
+  box-shadow: -2px -2px 6px rgba(255, 255, 255, 0.7), 3px 4px 10px rgba(168, 162, 148, 0.18);
 }
 
 /* ----- Countdown Ring (light mode) ----- */
 
-/* Background track uses dark-tinted stroke instead of white-tinted */
+/* Background track uses soft Sage stroke matching MOSS progress indicator */
 body.light-mode .countdown-ring-bg {
-  stroke: rgba(0, 0, 0, 0.05);
+  stroke: rgba(140, 166, 134, 0.35);
 }
 
-/* Reduce glow intensity — purple shadow is more subtle on white pages */
+/* Forest shadow for progress ring */
 body.light-mode .countdown-ring-glow {
-  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.3));
+  filter: drop-shadow(0 0 5px rgba(36, 70, 46, 0.25));
 }
 
-/* Lighter pulsing animation — smaller shadow spread for the bright bg */
 @keyframes countdown-pulse-light {
-  0%, 100% { filter: drop-shadow(0 0 3px rgba(139, 92, 246, 0.2)); }
-  50%      { filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.4)); }
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(36, 70, 46, 0.18)); }
+  50%      { filter: drop-shadow(0 0 7px rgba(36, 70, 46, 0.32)); }
 }
 
 /* Swap the countdown glow to the lighter animation in light mode */
@@ -856,16 +832,16 @@ body.light-mode .countdown-ring-glow {
 
 /* ----- Chart Tooltip (light mode) ----- */
 
-/* Tooltip switches to near-opaque white with soft borders and shadows */
+/* Tooltip switches to warm Ivory card with Ink text */
 body.light-mode .custom-recharts-tooltip {
-  background: rgba(255, 255, 255, 0.95) !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+  background: #FAF8F4 !important;
+  border: 1px solid rgba(31, 36, 33, 0.08) !important;
+  box-shadow: 0 10px 25px -5px rgba(31, 36, 33, 0.12);
 }
 
-/* Tooltip label text becomes dark navy for contrast on white bg */
+/* Tooltip label text becomes Ink charcoal for contrast on Ivory bg */
 body.light-mode .custom-recharts-tooltip-label {
-  color: #0F172A;
+  color: #1F2421;
 }
 
 
@@ -887,126 +863,73 @@ body.light-mode .custom-recharts-tooltip-label {
    Dark mode and light mode each have their own tuned set of values.
    ========================================================================= */
 
-/* ---------- 20a. Dark Mode — Liquid Glassy Card ---------- */
+/* ---------- 20a. Dark Mode — Matte Carbon Obsidian Card ---------- */
 
 .premium-card {
   position: relative;
-  overflow: hidden;  /* Clips the ::after inner glow so it doesn't bleed out */
-
-  /* Highly transparent dark gradient base — lets the animated background
-     show through while maintaining card legibility. */
-  background: linear-gradient(
-    135deg,
-    rgba(10, 20, 42, 0.38) 0%,
-    rgba(6, 12, 28, 0.48) 100%
-  ) !important;
-
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 20px !important;
-
-  /* Heavy blur + saturation boost for the "liquid glass" effect */
-  backdrop-filter: blur(40px) saturate(220%) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(220%) !important;
-
-  /* GPU-hint for smooth hover transforms */
-  will-change: transform;
-
-  /* Spring-like cubic-bezier transitions for lift and glow */
+  overflow: hidden;
+  background: #1A1A1A !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 16px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto;
   transition:
-    transform    0.45s cubic-bezier(0.25, 1, 0.5, 1),
-    box-shadow   0.45s cubic-bezier(0.25, 1, 0.5, 1),
-    border-color 0.3s ease !important;
-
-  /* Multi-layer box-shadow stack:
-       1. Top highlight — simulates light hitting the top edge
-       2. Inner diffuse glow — adds depth inside the card
-       3. Bottom subtle line — faint underside highlight
-       4. External drop shadow — grounds the card against the background */
-  box-shadow:
-    inset 0 1.5px 0   rgba(255, 255, 255, 0.14),
-    inset 0 12px 24px rgba(255, 255, 255, 0.02),
-    inset 0 -1px 0    rgba(255, 255, 255, 0.04),
-    0 8px 32px -8px   rgba(0, 0, 0, 0.4) !important;
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease !important;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5) !important;
 }
 
-/* Dark-mode hover — subtle lift (4 px) + minimal scale (1.008) for an
-   elegant micro-interaction.  Border shifts to blue and the shadow
-   layers intensify. */
 .premium-card:hover {
-  transform: translateY(-4px) scale(1.008) !important;
-  border-color: rgba(99, 170, 255, 0.35) !important;
+  background: #212121 !important;
+  transform: none !important;
+  border-color: rgba(110, 159, 139, 0.28) !important;
   box-shadow:
-    inset 0 1.5px 0   rgba(255, 255, 255, 0.20),
-    inset 0 16px 32px rgba(255, 255, 255, 0.04),
-    0 16px 40px -12px rgba(0, 0, 0, 0.55),
-    0 0 30px -5px     rgba(40, 110, 240, 0.2) !important;
+    0 12px 30px -8px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(110, 159, 139, 0.1) !important;
 }
 
 
-/* ---------- 20b. Light Mode — Frosted Sky-Glass Card ---------- */
+/* ---------- 20b. Light Mode — MOSS / SYSTEM Soft UI Ivory Card ---------- */
 
-/* Light-mode base — watery translucent white glass.  The animated
-   background sky flows through the card cleanly. */
 body.light-mode .premium-card {
-  background: rgba(255, 255, 255, 0.28) !important;
-
-  /* Border set to transparent — the ::before pseudo-element handles the
-     visible gradient border mask instead. */
-  border: 1px solid transparent !important;
-
-  /* Slightly less blur than dark mode but same saturation boost */
-  backdrop-filter: blur(32px) saturate(220%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(220%) !important;
-
-  /* Multi-layer inset highlights tuned for a bright environment */
+  background: linear-gradient(145deg, #FAF8F4 0%, #F4F1EA 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-    inset 0 12px 24px rgba(255, 255, 255, 0.15),
-    0 8px 30px -10px rgba(100, 160, 220, 0.15) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -4px -4px 10px rgba(255, 255, 255, 0.8),
+    5px 7px 16px rgba(168, 162, 148, 0.26) !important;
 }
 
-/* Light-mode glassy border mask — a white-to-semi-white gradient overlay
-   positioned with ::before to simulate a frosted border edge. */
+/* Light-mode border mask disabled for clean tactile bevel edge */
 body.light-mode .premium-card::before {
-  opacity: 0.85;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.85) 0%,
-    rgba(255, 255, 255, 0.45) 100%
-  ) !important;
-  transition: opacity 0.4s ease, background 0.4s ease !important;
+  opacity: 0 !important;
+  background: none !important;
 }
 
-/* Remove the ::after inner blue glow in light mode — keeps cards bright
-   and clean rather than showing a dark-mode-only decorative element. */
+/* Remove the ::after inner blue glow in light mode */
 body.light-mode .premium-card::after {
   display: none !important;
 }
 
-/* Light-mode hover — increases the white opacity for a "brightening"
-   effect, lifts the card, and deepens the sky-blue shadow. */
+/* Light-mode hover — no transform/scale so card text stays 100% sharp */
 body.light-mode .premium-card:hover {
-  background: rgba(255, 255, 255, 0.42) !important;
-  border-color: transparent !important;
-  transform: translateY(-4px) scale(1.008) !important;
+  background: linear-gradient(145deg, #FCFBF8 0%, #F7F4ED 100%) !important;
+  border-color: rgba(36, 70, 46, 0.18) !important;
+  transform: none !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset 0 16px 32px rgba(255, 255, 255, 0.22),
-    0 16px 40px -12px rgba(100, 160, 220, 0.28),
-    0 0 25px -8px rgba(150, 200, 250, 0.22) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -5px -5px 12px rgba(255, 255, 255, 0.88),
+    7px 10px 20px rgba(168, 162, 148, 0.32) !important;
 }
 
-/* Light-mode gradient border reveal on hover — the ::before overlay
-   transitions from neutral white to a purple → indigo → blue gradient,
-   making the card border "light up" when hovered. */
 body.light-mode .premium-card:hover::before {
-  opacity: 1;
-  background: linear-gradient(
-    135deg,
-    rgba(139, 92, 246, 0.45) 0%,   /* Soft Purple */
-    rgba(99, 102, 241, 0.4) 50%,   /* Soft Indigo */
-    rgba(59, 130, 246, 0.45) 100%  /* Soft Blue */
-  ) !important;
+  opacity: 0 !important;
+  background: none !important;
 }
 
 /* =========================================================================
@@ -1017,65 +940,91 @@ body.light-mode .premium-card:hover::before {
    ========================================================================= */
 
 .navbar-btn-hover:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(139, 92, 246, 0.4) !important;
-  box-shadow: 0 0 15px rgba(139, 92, 246, 0.3) !important;
-  color: #fff !important;
-}
-
-body.light-mode .navbar-btn-hover:hover {
-  background: rgba(0, 0, 0, 0.04) !important;
-  border-color: rgba(139, 92, 246, 0.3) !important;
-  box-shadow: 0 0 12px rgba(139, 92, 246, 0.15) !important;
-  color: var(--text-primary) !important;
+  background: #262626 !important;
+  border-color: rgba(110, 159, 139, 0.38) !important;
+  box-shadow: 0 0 12px rgba(110, 159, 139, 0.18) !important;
+  color: #FFFFFF !important;
 }
 
 .navbar-search-input:focus {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border-color: rgba(139, 92, 246, 0.4) !important;
-  box-shadow: 0 0 12px rgba(139, 92, 246, 0.15), inset 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+  background: #141414 !important;
+  border-color: rgba(110, 159, 139, 0.45) !important;
+  box-shadow: 0 0 0 2px rgba(110, 159, 139, 0.16) !important;
 }
 
 body.light-mode .navbar-search-input {
-  background: rgba(0, 0, 0, 0.03) !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #EFECE5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: inset 2px 2px 5px rgba(168, 162, 148, 0.24), inset -2px -2px 5px rgba(255, 255, 255, 0.8) !important;
   color: var(--text-primary) !important;
 }
 
 body.light-mode .navbar-search-input:focus {
-  background: rgba(0, 0, 0, 0.05) !important;
-  border-color: rgba(139, 92, 246, 0.3) !important;
-  box-shadow: 0 0 10px rgba(139, 92, 246, 0.1), inset 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  background: #F5F3EE !important;
+  border-color: rgba(36, 70, 46, 0.35) !important;
+  box-shadow: inset 2px 2px 5px rgba(168, 162, 148, 0.2), 0 0 0 2px rgba(140, 166, 134, 0.22) !important;
 }
 
 /* Theme toggle button specific styling in top navbar */
 .navbar-theme-toggle-wrapper button {
-  background: rgba(255, 255, 255, 0.03) !important;
+  background: #212121 !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
   color: var(--text-primary) !important;
-  transition: all 0.3s ease !important;
+  transition: all 0.25s ease !important;
 }
 
 .navbar-theme-toggle-wrapper button:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(139, 92, 246, 0.4) !important;
-  box-shadow: 0 0 15px rgba(139, 92, 246, 0.3) !important;
-  color: #fff !important;
+  background: #2A2A2A !important;
+  border-color: rgba(110, 159, 139, 0.38) !important;
+  box-shadow: 0 0 12px rgba(110, 159, 139, 0.18) !important;
+  color: #FFFFFF !important;
 }
 
-body.light-mode .navbar-theme-toggle-wrapper button {
-  background: rgba(0, 0, 0, 0.02) !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+body.light-mode .navbar-theme-toggle-wrapper button,
+html body.light-mode .navbar-btn-hover {
+  background: #F7F5F0 !important;
+  border: 1px solid rgba(31, 36, 33, 0.1) !important;
+  box-shadow: -2px -2px 6px rgba(255, 255, 255, 0.85), 2px 3px 8px rgba(168, 162, 148, 0.25) !important;
+  color: #1F2421 !important;
+}
+
+body.light-mode .navbar-theme-toggle-wrapper button:hover,
+html body.light-mode .navbar-btn-hover:hover {
+  background: #FCFBF8 !important;
+  border-color: rgba(36, 70, 46, 0.28) !important;
+  box-shadow: -3px -3px 8px rgba(255, 255, 255, 0.9), 3px 5px 12px rgba(168, 162, 148, 0.3) !important;
+  color: #24462E !important;
+}
+
+/* Light-mode Teacher Check-In / Check-Out button, user pill & navbar avatar */
+html body.light-mode .navbar-checkin-btn {
+  background: rgba(140, 166, 134, 0.24) !important;
+  border: 1px solid rgba(36, 70, 46, 0.28) !important;
+  color: #1F4129 !important;
+  box-shadow: -2px -2px 6px rgba(255, 255, 255, 0.8), 2px 3px 8px rgba(168, 162, 148, 0.22) !important;
+}
+
+html body.light-mode .navbar-checkin-btn.is-checked-in {
+  background: rgba(220, 38, 38, 0.1) !important;
+  border: 1px solid rgba(220, 38, 38, 0.32) !important;
+  color: #991B1B !important;
+  box-shadow: -2px -2px 6px rgba(255, 255, 255, 0.8), 2px 3px 8px rgba(168, 162, 148, 0.22) !important;
+}
+
+html body.light-mode .navbar-user-pill {
+  background: #F7F5F0 !important;
+  border: 1px solid rgba(31, 36, 33, 0.09) !important;
+  box-shadow: -2px -2px 6px rgba(255, 255, 255, 0.85), 2px 3px 8px rgba(168, 162, 148, 0.24) !important;
+}
+
+html body.light-mode .navbar-avatar {
+  border-color: #24462E !important;
   box-shadow: none !important;
-  color: var(--text-primary) !important;
 }
 
-body.light-mode .navbar-theme-toggle-wrapper button:hover {
-  background: rgba(0, 0, 0, 0.04) !important;
-  border-color: rgba(139, 92, 246, 0.3) !important;
-  box-shadow: 0 0 12px rgba(139, 92, 246, 0.15) !important;
-  color: var(--text-primary) !important;
+html body.light-mode .navbar-user-role {
+  color: #24462E !important;
 }
 
 /* =========================================================================
@@ -1094,24 +1043,23 @@ body.light-mode .navbar-theme-toggle-wrapper button:hover {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: rgba(255, 255, 255, 0.03) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  color: #c084fc !important; /* Premium violet-toned text to highlight key actions */
+  background: #232323 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #8FB8A7 !important;
   font-weight: 600 !important;
   font-family: var(--font-sans) !important;
   cursor: pointer !important;
   text-decoration: none !important;
-  transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+  transition: all 0.25s ease !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
 }
 
-/* Premium violet-blue hover gradient, scale-up, transform, and neon shadow glow */
 .btn-glass-cta:hover:not(:disabled) {
-  background: rgba(139, 92, 246, 0.15) !important;
-  border-color: rgba(139, 92, 246, 0.45) !important;
-  color: #ffffff !important;
-  transform: translateY(-2px) !important;
-  box-shadow: 0 8px 25px rgba(139, 92, 246, 0.3), 0 0 15px rgba(139, 92, 246, 0.2) !important;
+  background: rgba(110, 159, 139, 0.18) !important;
+  border-color: rgba(110, 159, 139, 0.42) !important;
+  color: #FFFFFF !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35) !important;
 }
 
 /* Active pressed feedback */
@@ -1130,26 +1078,58 @@ body.light-mode .navbar-theme-toggle-wrapper button:hover {
   transform: none !important;
 }
 
-/* ---------- 22a. Light Mode Overrides for Glass Buttons ---------- */
-/* Swaps dark translucent styles for soft violet border layers and high-contrast texts. */
+/* ---------- 22a. Light Mode Overrides for Glass & Action Buttons ---------- */
 body.light-mode .btn-glass-cta {
-  background: rgba(139, 92, 246, 0.04) !important;
-  border: 1px solid rgba(139, 92, 246, 0.12) !important;
-  color: #6D28D9 !important; /* Premium deep violet text for crisp readability in light mode */
-  box-shadow: 0 2px 6px rgba(139, 92, 246, 0.05) !important;
+  background: #F7F5F0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  color: #24462E !important;
+  box-shadow: -3px -3px 8px rgba(255, 255, 255, 0.85), 4px 5px 12px rgba(168, 162, 148, 0.28) !important;
 }
 
 body.light-mode .btn-glass-cta:hover:not(:disabled) {
-  background: rgba(139, 92, 246, 0.1) !important;
-  border-color: rgba(139, 92, 246, 0.35) !important;
-  color: #5B21B6 !important;
-  box-shadow: 0 6px 15px rgba(139, 92, 246, 0.1) !important;
+  background: #24462E !important;
+  border-color: #24462E !important;
+  color: #FAF8F4 !important;
+  box-shadow: 0 6px 16px rgba(36, 70, 46, 0.22) !important;
 }
 
 body.light-mode .btn-glass-cta:disabled {
-  background: rgba(0, 0, 0, 0.02) !important;
-  border-color: rgba(0, 0, 0, 0.04) !important;
+  background: #EFECE5 !important;
+  border-color: rgba(31, 36, 33, 0.06) !important;
   color: var(--text-muted) !important;
+}
+
+/* Primary & Secondary Soft UI Controls in Light Mode */
+body.light-mode .btn-primary,
+body.light-mode .glow-purple-btn {
+  background: linear-gradient(135deg, #24462E, #2E563A) !important;
+  color: #FAF8F4 !important;
+  border: 1px solid rgba(36, 70, 46, 0.2) !important;
+  box-shadow: -2px -2px 6px rgba(255, 255, 255, 0.65), 4px 6px 14px rgba(36, 70, 46, 0.24) !important;
+}
+
+body.light-mode .btn-primary:hover,
+body.light-mode .glow-purple-btn:hover {
+  background: linear-gradient(135deg, #1B3623, #24462E) !important;
+  box-shadow: 0 8px 20px rgba(36, 70, 46, 0.3) !important;
+}
+
+body.light-mode .btn-secondary {
+  background: #F7F5F0 !important;
+  color: #1F2421 !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: -3px -3px 8px rgba(255, 255, 255, 0.85), 4px 5px 12px rgba(168, 162, 148, 0.26) !important;
+}
+
+body.light-mode .btn-secondary:hover {
+  background: #FCFBF8 !important;
+  border-color: rgba(36, 70, 46, 0.2) !important;
+  color: #24462E !important;
+}
+
+body.light-mode .badge-primary {
+  background: rgba(140, 166, 134, 0.24) !important;
+  color: #24462E !important;
 }
 
 /* =========================================================================
@@ -1221,6 +1201,62 @@ body.light-mode .sidebar-scroll::-webkit-scrollbar-thumb:hover {
 }
 
 /* =========================================================================
+   SECTION 25b — GLOBAL TRANSPARENT SCROLLBAR STYLING
+   =========================================================================
+   Replaces the default white Windows/browser scrollbar track across the entire
+   app (main content area, modals, tables, lists, Dossier views) with a clean
+   transparent track and subtle pill thumb matching Dark and Light modes.
+   ========================================================================= */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 159, 139, 0.45);
+}
+
+body.light-mode *::-webkit-scrollbar-track,
+body.light-mode *::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+body.light-mode *::-webkit-scrollbar-thumb {
+  background: rgba(31, 36, 33, 0.18);
+  border-radius: 9999px;
+}
+
+body.light-mode *::-webkit-scrollbar-thumb:hover {
+  background: rgba(36, 70, 46, 0.35);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+  body.light-mode * {
+    scrollbar-color: rgba(31, 36, 33, 0.18) transparent;
+  }
+}
+
+/* =========================================================================
    SECTION 26 — GLOBAL HIGH-SPECIFICITY OVERRIDES FOR LIGHT-MODE GLASS CARDS
    =========================================================================
    Forces all page-level cards to use highly opaque, premium, and readable 
@@ -1240,23 +1276,24 @@ html body.light-mode .glass-card-assignments,
 html body.light-mode .glass-card-resources,
 html body.light-mode .glass-card-liquid,
 html body.light-mode .ai-glass-card,
-html body.light-mode .glass-panel,
-html body.light-mode .premium-card,
-html body.light-mode .glass-detail-modal,
-html body.light-mode .student-modal-card,
-html body.light-mode .routine-modal-card {
-  background: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-  border: 1px solid rgba(139, 92, 246, 0.14) !important;
-  box-shadow: 
-    0 10px 30px -8px rgba(139, 92, 246, 0.08),
-    0 4px 12px -2px rgba(0, 0, 0, 0.03) !important;
+html body.light-mode .glass-panel:not([style*="position: fixed"]),
+html body.light-mode .premium-card {
+  background: linear-gradient(145deg, #FAF8F4 0%, #F4F1EA 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -4px -4px 10px rgba(255, 255, 255, 0.8),
+    5px 7px 16px rgba(168, 162, 148, 0.26) !important;
 }
 
 html body.light-mode .glass-card-students:hover,
 html body.light-mode .glass-card-routine:hover,
 html body.light-mode .glass-card-results:hover,
+html body.light-mode .glass-card-profile:hover,
+html body.light-mode .profile-glass-card:hover,
 html body.light-mode .glass-card-notices:hover,
 html body.light-mode .glass-card-exams:hover,
 html body.light-mode .glass-card-courses:hover,
@@ -1264,13 +1301,44 @@ html body.light-mode .glass-card-assignments:hover,
 html body.light-mode .glass-card-resources:hover,
 html body.light-mode .glass-card-liquid:hover,
 html body.light-mode .ai-glass-card:hover,
+html body.light-mode .glass-panel:not([style*="position: fixed"]):hover,
 html body.light-mode .premium-card:hover {
-  background: #ffffff !important;
-  border-color: rgba(139, 92, 246, 0.35) !important;
-  box-shadow: 
-    0 16px 40px -10px rgba(139, 92, 246, 0.14),
-    0 0 25px -5px rgba(139, 92, 246, 0.1) !important;
-  transform: translateY(-3px) !important;
+  background: linear-gradient(145deg, #FCFBF8 0%, #F7F4ED 100%) !important;
+  border-color: rgba(36, 70, 46, 0.18) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -5px -5px 12px rgba(255, 255, 255, 0.88),
+    7px 10px 20px rgba(168, 162, 148, 0.32) !important;
+  transform: none !important;
+}
+
+/* Light-mode modal overlays & popup cards — standard subtle blur behind crisp popup card, zero outer white halo */
+html body.light-mode div[style*="position: fixed"][style*="backdrop-filter"],
+html body.light-mode div[style*="position: fixed"][style*="inset: 0"] {
+  background: rgba(31, 36, 33, 0.35) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+html body.light-mode div[style*="position: fixed"][style*="backdrop-filter"] > div,
+html body.light-mode div[style*="position: fixed"][style*="backdrop-filter"] > div:hover,
+html body.light-mode div[style*="position: fixed"][style*="inset: 0"] > div,
+html body.light-mode div[style*="position: fixed"][style*="inset: 0"] > div:hover,
+html body.light-mode div[style*="position: fixed"] .glass-panel,
+html body.light-mode div[style*="position: fixed"] .glass-panel:hover,
+html body.light-mode .glass-detail-modal,
+html body.light-mode .glass-detail-modal:hover,
+html body.light-mode .student-modal-card,
+html body.light-mode .student-modal-card:hover,
+html body.light-mode .routine-modal-card,
+html body.light-mode .routine-modal-card:hover {
+  background: #FAF8F4 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+  transform: none !important;
+  border: 1px solid rgba(31, 36, 33, 0.1) !important;
+  box-shadow: 0 22px 48px -12px rgba(31, 36, 33, 0.28) !important;
 }
 
 /* Light-mode table row and hover styling for lists, logs, and rosters */
@@ -1280,19 +1348,598 @@ html body.light-mode .resource-row-item:hover,
 html body.light-mode .notice-list-item:hover,
 html body.light-mode .routine-row:hover,
 html body.light-mode .custom-dashboard-table tr:hover {
-  background: rgba(139, 92, 246, 0.04) !important;
+  background: rgba(140, 166, 134, 0.12) !important;
 }
 
-/* Light-mode search input border fixes */
+/* Light-mode search/text input Soft UI inset styling */
 html body.light-mode .input-field {
-  background: #ffffff !important;
-  border: 1px solid rgba(0, 0, 0, 0.12) !important;
-  color: #0f172a !important;
+  background: #EFECE5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow: inset 2px 2px 5px rgba(168, 162, 148, 0.22), inset -2px -2px 5px rgba(255, 255, 255, 0.85) !important;
+  color: #1F2421 !important;
 }
 
 html body.light-mode .input-field:focus {
-  border-color: #8B5CF6 !important;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15) !important;
+  background: #F7F5F0 !important;
+  border-color: #24462E !important;
+  box-shadow: inset 2px 2px 5px rgba(168, 162, 148, 0.18), 0 0 0 3px rgba(140, 166, 134, 0.25) !important;
+}
+
+/* Light-mode Student & Faculty Academic Dossier modal theming (Ivory, Forest, Sage & Ink) */
+html body.light-mode .dossier-sticky-header {
+  background: #F4F1EA !important;
+  border-bottom: 1px solid rgba(31, 36, 33, 0.08) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html body.light-mode .dossier-sticky-header .btn-secondary {
+  background: #FAF8F4 !important;
+  border: 1px solid rgba(31, 36, 33, 0.1) !important;
+  box-shadow: 0 2px 6px rgba(31, 36, 33, 0.08) !important;
+}
+
+html body.light-mode .dossier-header-icon {
+  background: linear-gradient(135deg, #24462E, #3B6B49) !important;
+  color: #FAF8F4 !important;
+}
+
+html body.light-mode .dossier-close-btn {
+  background: #EFECE5 !important;
+  border: 1px solid rgba(31, 36, 33, 0.1) !important;
+  color: #1F2421 !important;
+}
+
+html body.light-mode .dossier-close-btn:hover {
+  background: #E4E0D6 !important;
+  color: #24462E !important;
+}
+
+html body.light-mode .dossier-hero-section {
+  background: radial-gradient(ellipse at top, rgba(140, 166, 134, 0.18) 0%, transparent 70%) !important;
+  border-bottom: 1px solid rgba(31, 36, 33, 0.08) !important;
+}
+
+html body.light-mode .dossier-photo-frame {
+  border: 3px solid #24462E !important;
+  background: #EFECE5 !important;
+  box-shadow: 0 10px 24px rgba(31, 36, 33, 0.16) !important;
+}
+
+html body.light-mode .dossier-email-badge {
+  background: rgba(140, 166, 134, 0.2) !important;
+  color: #24462E !important;
+}
+
+html body.light-mode .dossier-kpi-bar {
+  background: #F4F1EA !important;
+  border-bottom: 1px solid rgba(31, 36, 33, 0.08) !important;
+}
+
+html body.light-mode .dossier-sem-bar {
+  background: #EFECE5 !important;
+  border-bottom: 1px solid rgba(31, 36, 33, 0.08) !important;
+}
+
+html body.light-mode .dossier-sem-pill {
+  background: #FAF8F4 !important;
+  border: 1px solid rgba(31, 36, 33, 0.1) !important;
+  color: #4E5650 !important;
+  box-shadow: none !important;
+}
+
+html body.light-mode .dossier-sem-pill.is-selected {
+  background: linear-gradient(135deg, #24462E, #2E563A) !important;
+  border: 1px solid #24462E !important;
+  color: #FAF8F4 !important;
+  box-shadow: 0 4px 12px rgba(36, 70, 46, 0.24) !important;
+}
+
+/* Light-mode Resource Manager & Teacher panel surface / hover fixes */
+html body.light-mode .resource-dropzone {
+  background: #EFECE5 !important;
+  border-color: rgba(36, 70, 46, 0.25) !important;
+  box-shadow: inset 2px 2px 6px rgba(168, 162, 148, 0.2), inset -2px -2px 6px rgba(255, 255, 255, 0.75) !important;
+}
+
+html body.light-mode .resource-dropzone.is-drag-active {
+  background: rgba(140, 166, 134, 0.22) !important;
+  border-color: #24462E !important;
+}
+
+html body.light-mode .resource-cloud-badge {
+  background: rgba(140, 166, 134, 0.24) !important;
+  border: 1px solid rgba(36, 70, 46, 0.25) !important;
+}
+
+html body.light-mode .resource-allocated-pill {
+  background: rgba(140, 166, 134, 0.24) !important;
+  color: #24462E !important;
+  border-color: rgba(36, 70, 46, 0.25) !important;
+}
+
+html body.light-mode .resource-format-tab.is-active {
+  background: #24462E !important;
+  color: #FAF8F4 !important;
+}
+
+.resource-list-row:hover {
+  border-color: rgba(110, 159, 139, 0.32) !important;
+  background: #252525 !important;
+}
+
+html body.light-mode .resource-list-row {
+  background: #FAF8F4 !important;
+  border: 1px solid rgba(31, 36, 33, 0.08) !important;
+  box-shadow: 0 2px 8px rgba(168, 162, 148, 0.16) !important;
+}
+
+html body.light-mode .resource-list-row:hover {
+  background: #EFECE5 !important;
+  border-color: rgba(36, 70, 46, 0.28) !important;
+}
+
+html body.light-mode .resource-fullscreen-btn {
+  background: #EFECE5 !important;
+  border: 1px solid rgba(36, 70, 46, 0.22) !important;
+  color: #24462E !important;
+  box-shadow: none !important;
+}
+
+html body.light-mode .resource-fullscreen-btn:hover {
+  background: #24462E !important;
+  border-color: #24462E !important;
+  color: #FAF8F4 !important;
+}
+
+html body.light-mode select option {
+  background: #FAF8F4 !important;
+  color: #1F2421 !important;
+}
+
+/* =========================================================================
+   SECTION 27 — GLOBAL DARK-MODE CARBON MATTE & CORAL ORANGE SYSTEM
+   =========================================================================
+   Scoped exclusively to body:not(.light-mode) so Light Mode stays untouched.
+   Ensures uniform Carbon Matte (#121212 / #1A1A1A) + Warm Coral (#F97316)
+   cards, hovers, navbar, modals, and Dossier views across Admin, Teacher,
+   and Student portals.
+   ========================================================================= */
+html body:not(.light-mode) .dashboard-header {
+  background: #151515 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+html body:not(.light-mode) .navbar-btn-hover {
+  background: #212121 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+  color: #F5F5F5 !important;
+}
+
+html body:not(.light-mode) .navbar-btn-hover:hover {
+  background: #2A2A2A !important;
+  border-color: rgba(110, 159, 139, 0.38) !important;
+  box-shadow: 0 0 12px rgba(110, 159, 139, 0.18) !important;
+  color: #FFFFFF !important;
+}
+
+html body:not(.light-mode) .navbar-user-pill {
+  background: #212121 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+html body:not(.light-mode) .navbar-avatar {
+  border-color: #6E9F8B !important;
+  box-shadow: 0 0 8px rgba(110, 159, 139, 0.22) !important;
+}
+
+html body:not(.light-mode) .navbar-user-role {
+  color: #8FB8A7 !important;
+}
+
+html body:not(.light-mode) .text-violet-500 { color: #6E9F8B !important; }
+html body:not(.light-mode) .text-violet-400 { color: #8FB8A7 !important; }
+
+/* Unified Dark Mode Card Surfaces & Crisp Hover across Admin, Teacher, Student */
+html body:not(.light-mode) .glass-card-students,
+html body:not(.light-mode) .glass-card-routine,
+html body:not(.light-mode) .glass-card-results,
+html body:not(.light-mode) .glass-card-profile,
+html body:not(.light-mode) .profile-glass-card,
+html body:not(.light-mode) .glass-card-notices,
+html body:not(.light-mode) .glass-card-exams,
+html body:not(.light-mode) .glass-card-courses,
+html body:not(.light-mode) .glass-card-assignments,
+html body:not(.light-mode) .glass-card-resources,
+html body:not(.light-mode) .glass-card-liquid,
+html body:not(.light-mode) .ai-glass-card,
+html body:not(.light-mode) .glass-panel:not([style*="position: fixed"]),
+html body:not(.light-mode) .premium-card {
+  background: #1A1A1A !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5) !important;
+}
+
+html body:not(.light-mode) .glass-card-students:hover,
+html body:not(.light-mode) .glass-card-routine:hover,
+html body:not(.light-mode) .glass-card-results:hover,
+html body:not(.light-mode) .glass-card-profile:hover,
+html body:not(.light-mode) .profile-glass-card:hover,
+html body:not(.light-mode) .glass-card-notices:hover,
+html body:not(.light-mode) .glass-card-exams:hover,
+html body:not(.light-mode) .glass-card-courses:hover,
+html body:not(.light-mode) .glass-card-assignments:hover,
+html body:not(.light-mode) .glass-card-resources:hover,
+html body:not(.light-mode) .glass-card-liquid:hover,
+html body:not(.light-mode) .ai-glass-card:hover,
+html body:not(.light-mode) .glass-panel:not([style*="position: fixed"]):hover,
+html body:not(.light-mode) .premium-card:hover {
+  background: #212121 !important;
+  border-color: rgba(110, 159, 139, 0.28) !important;
+  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(110, 159, 139, 0.1) !important;
+  transform: none !important;
+}
+
+/* Dark-mode list rows & table row hover */
+html body:not(.light-mode) .grade-row:hover,
+html body:not(.light-mode) .submission-row:hover,
+html body:not(.light-mode) .resource-row-item:hover,
+html body:not(.light-mode) .notice-list-item:hover,
+html body:not(.light-mode) .routine-row:hover,
+html body:not(.light-mode) .custom-dashboard-table tr:hover {
+  background: #252525 !important;
+  border-color: rgba(110, 159, 139, 0.25) !important;
+}
+
+/* Dark-mode Resource Manager overrides */
+html body:not(.light-mode) .resource-dropzone {
+  background: #161616 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html body:not(.light-mode) .resource-dropzone.is-drag-active {
+  background: rgba(110, 159, 139, 0.1) !important;
+  border-color: #6E9F8B !important;
+  box-shadow: 0 0 20px rgba(110, 159, 139, 0.16) !important;
+}
+
+html body:not(.light-mode) .resource-cloud-badge {
+  background: rgba(110, 159, 139, 0.14) !important;
+  border-color: rgba(110, 159, 139, 0.3) !important;
+}
+
+html body:not(.light-mode) .resource-allocated-pill {
+  background: rgba(110, 159, 139, 0.14) !important;
+  color: #8FB8A7 !important;
+  border-color: rgba(110, 159, 139, 0.28) !important;
+}
+
+html body:not(.light-mode) .resource-list-row {
+  background: #1E1E1E !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+html body:not(.light-mode) .resource-fullscreen-btn {
+  background: rgba(110, 159, 139, 0.14) !important;
+  border-color: rgba(110, 159, 139, 0.34) !important;
+  color: #8FB8A7 !important;
+}
+
+html body:not(.light-mode) .resource-fullscreen-btn:hover {
+  background: #3B6957 !important;
+  border-color: #4B7D69 !important;
+  color: #F5F5F5 !important;
+}
+
+/* Dark-mode Modals & Dossier Sheets (Matte Carbon + Coral accents) */
+html body:not(.light-mode) div[style*="position: fixed"][style*="backdrop-filter"] {
+  background: rgba(0, 0, 0, 0.72) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+html body:not(.light-mode) div[style*="position: fixed"][style*="backdrop-filter"] > div,
+html body:not(.light-mode) div[style*="position: fixed"][style*="inset: 0"] > div,
+html body:not(.light-mode) div[style*="position: fixed"] .glass-panel,
+html body:not(.light-mode) .glass-detail-modal,
+html body:not(.light-mode) .student-modal-card,
+html body:not(.light-mode) .routine-modal-card {
+  background: #1A1A1A !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.85) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+}
+
+html body:not(.light-mode) .dossier-sticky-header {
+  background: #161616 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html body:not(.light-mode) .dossier-header-icon {
+  background: linear-gradient(135deg, #3B6957, #4B7D69) !important;
+}
+
+html body:not(.light-mode) .dossier-hero-section {
+  background: radial-gradient(ellipse at top, rgba(110, 159, 139, 0.1) 0%, transparent 70%) !important;
+}
+
+html body:not(.light-mode) .dossier-photo-frame {
+  border-color: #6E9F8B !important;
+  background: #222222 !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), 0 0 14px rgba(110, 159, 139, 0.18) !important;
+}
+
+html body:not(.light-mode) .dossier-email-badge {
+  background: rgba(110, 159, 139, 0.14) !important;
+  color: #8FB8A7 !important;
+}
+
+html body:not(.light-mode) .dossier-kpi-bar {
+  background: #161616 !important;
+}
+
+html body:not(.light-mode) .dossier-sem-bar {
+  background: #141414 !important;
+}
+
+html body:not(.light-mode) .dossier-sem-pill.is-selected {
+  background: linear-gradient(135deg, #3B6957, #4B7D69) !important;
+  border-color: #6E9F8B !important;
+  color: #F5F5F5 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+html body:not(.light-mode) select option {
+  background: #1E1E1E !important;
+  color: #F5F5F5 !important;
+}
+
+/* =========================================================================
+   SECTION 28 — FULL MULTI-DEVICE RESPONSIVE ENGINE (Desktop, Tablet, Mobile)
+   ========================================================================= */
+
+/* Prevent flex/grid children & Recharts from causing horizontal page overflow */
+.premium-card,
+.glass-panel,
+.card,
+.dashboard-main,
+.dashboard-content {
+  min-width: 0;
+}
+
+.recharts-responsive-container {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+/* Touch-smooth table/scroll areas */
+[style*="overflowX: 'auto'"],
+[style*="overflow-x: auto"],
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Shared responsive helper classes for page paddings & multi-pane studios */
+.page-pad-responsive {
+  padding: 24px 28px;
+}
+
+.online-live-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+}
+
+.online-live-grid-sm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+}
+
+.public-header {
+  padding: 24px 48px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.landing-hero-title {
+  font-size: clamp(2.1rem, 6vw, 4rem);
+  margin-bottom: 24px;
+  max-width: 800px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* ---------- Tablet & Narrow Laptop Breakpoint (≤ 1024 px) ---------- */
+@media (max-width: 1024px) {
+  .online-live-grid,
+  .online-live-grid-sm {
+    grid-template-columns: 1fr !important;
+  }
+
+  .dashboard-content {
+    padding: 20px;
+  }
+
+  .page-pad-responsive {
+    padding: 16px 18px !important;
+  }
+
+  .public-header {
+    padding: 18px 24px !important;
+  }
+}
+
+/* ---------- Small Tablet / Large Phone Breakpoint (≤ 768 px) ---------- */
+@media (max-width: 768px) {
+  .dashboard-header {
+    height: 68px !important;
+    min-height: 68px !important;
+    padding: 0 14px !important;
+    gap: 8px !important;
+  }
+
+  .dashboard-content {
+    padding: 14px !important;
+  }
+
+  .page-pad-responsive {
+    padding: 8px 6px !important;
+  }
+
+  .navbar-left-actions {
+    gap: 8px !important;
+    min-width: 0;
+  }
+
+  .navbar-right-actions {
+    gap: 8px !important;
+    flex-shrink: 0;
+  }
+
+  .navbar-search-wrap {
+    max-width: 170px !important;
+  }
+
+  .navbar-checkin-btn {
+    padding: 6px 11px !important;
+    font-size: 0.76rem !important;
+    gap: 5px !important;
+  }
+
+  .navbar-user-pill {
+    padding: 4px 10px 4px 4px !important;
+    gap: 8px !important;
+  }
+
+  /* Keep modal overlays comfy inside small screens */
+  div[style*="position: fixed"][style*="inset: 0"],
+  div[style*="position: fixed"][style*="backdrop-filter"] {
+    padding: 12px !important;
+  }
+
+  .dossier-sticky-header {
+    padding: 12px 16px !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+
+  /* Compact table cell sizing on mobile */
+  table th,
+  table td {
+    padding: 10px 10px;
+  }
+}
+
+/* ---------- Mobile Phones Breakpoint (≤ 640 px) ---------- */
+@media (max-width: 640px) {
+  .dashboard-content {
+    padding: 12px !important;
+  }
+
+  .page-pad-responsive {
+    padding: 4px 2px !important;
+  }
+
+  .public-header {
+    padding: 14px 16px !important;
+  }
+
+  /* Collapse ALL inline & utility multi-column grids safely on phones */
+  .grid-cols-2,
+  .grid-cols-3,
+  .grid-cols-4,
+  .grid-cols-5,
+  .grid-cols-6 {
+    grid-template-columns: 1fr !important;
+  }
+
+  [style*="grid-template-columns: 1fr 1fr"],
+  [style*="grid-template-columns: 1fr 1fr 1fr"],
+  [style*="grid-template-columns: minmax(0, 1fr) 3"],
+  [style*="grid-template-columns: repeat(auto-fit, minmax(2"],
+  [style*="grid-template-columns: repeat(auto-fit, minmax(3"],
+  [style*="grid-template-columns: repeat(auto-fill, minmax(2"],
+  [style*="grid-template-columns: repeat(auto-fill, minmax(3"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Un-span wide grid items so they never force 2 columns on 360px screens */
+  [style*="grid-column: span 2"],
+  [style*="grid-column: span 3"] {
+    grid-column: span 1 !important;
+  }
+
+  /* Card padding scale-down on small phones */
+  .premium-card,
+  .glass-panel,
+  .card {
+    border-radius: 14px !important;
+  }
+
+  .premium-card:not([style*="padding: 0"]) {
+    padding: 16px !important;
+  }
+
+  /* Wrap dense action toolbars & filter rows */
+  .dossier-sticky-header > div {
+    flex-wrap: wrap;
+  }
+
+  .resource-list-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+    padding: 14px !important;
+  }
+}
+
+/* ---------- Ultra-Small Phones (≤ 480 px) ---------- */
+@media (max-width: 480px) {
+  .dashboard-header {
+    padding: 0 10px !important;
+  }
+
+  .navbar-right-actions {
+    gap: 6px !important;
+  }
+
+  /* Collapse name/role text on tiny phones so all action icons fit without horizontal overflow */
+  .navbar-user-text {
+    display: none !important;
+  }
+
+  .navbar-user-pill {
+    padding: 3px !important;
+  }
+
+  .navbar-search-wrap {
+    max-width: 120px !important;
+  }
+
+  .navbar-search-input {
+    padding: 6px 10px 6px 30px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .navbar-checkin-btn {
+    padding: 5px 9px !important;
+    font-size: 0.72rem !important;
+  }
 }
 
 

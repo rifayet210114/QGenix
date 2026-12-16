@@ -18,6 +18,8 @@ import {
   Calendar, Check, X, ShieldAlert, Sparkles, Bell
 } from 'lucide-react';
 import Card from '../../components/Card';
+import { useAuth } from '../../contexts/AuthContext';
+import { API_BASE } from '../../config';
 
 // ----------------------------------------------------------------------------
 // 1. MOCK DATA: STUDENT ASSIGNMENTS DATABASE
@@ -170,6 +172,12 @@ const initialNotifications = [
 ];
 
 export default function Assignments() {
+  const { user } = useAuth();
+  const studentUid = user?.institutionalId || user?.institutional_id || user?.username || '';
+  const studentName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || user?.username || 'Student');
+
   // Theme sync observer
   const [isLightMode, setIsLightMode] = useState(document.body.classList.contains('light-mode'));
   useEffect(() => {
@@ -180,13 +188,18 @@ export default function Assignments() {
     return () => observer.disconnect();
   }, []);
 
-  // Primary page states
+  // Primary page states (DB-backed with initialAssignments fallback when DB is empty/offline)
   const [assignments, setAssignments] = useState(() => {
-    const saved = localStorage.getItem('qgenix_student_assignments');
-    return saved ? JSON.parse(saved) : initialAssignments;
+    try {
+      const saved = localStorage.getItem('qgenix_student_assignments');
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : initialAssignments;
+    } catch (_) {
+      return initialAssignments;
+    }
   });
   const [notifications, setNotifications] = useState(initialNotifications);
-  const [selectedAssignment, setSelectedAssignment] = useState(assignments[2]); // Default select "Socket Programming"
+  const [selectedAssignment, setSelectedAssignment] = useState(assignments[0] || initialAssignments[0]);
   
   // Search & filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -201,8 +214,81 @@ export default function Assignments() {
   const [toastMessage, setToastMessage] = useState(null);
   const [toastType, setToastType] = useState('success');
 
-  // Resource downloading simulated loaders
+  // Resource downloading loaders
   const [downloadingId, setDownloadingId] = useState(null);
+
+  // Helper: map DB Assignment + Student's AssignmentSubmission into UI model
+  const fetchAssignmentsFromDB = async () => {
+    try {
+      const query = user?.batch ? `?batch=${encodeURIComponent(user.batch)}` : '';
+      const res = await fetch(`${API_BASE}/api/auth/assignments/${query}`);
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.results || []);
+        if (list.length > 0) {
+          const today = new Date();
+          const mapped = list.map(item => {
+            const mySub = (item.submissions || []).find(s =>
+              (studentUid && String(s.student_uid).toLowerCase() === String(studentUid).toLowerCase()) ||
+              (studentName && String(s.student_name).toLowerCase() === String(studentName).toLowerCase())
+            );
+            const status = mySub?.status || 'Pending';
+            const stage = status === 'Graded' ? 4 : status === 'Submitted' ? 2 : status === 'In Progress' ? 1 : 0;
+            let remText = 'Active';
+            if (status === 'Submitted') remText = 'Submitted for review';
+            else if (status === 'Graded') remText = `Graded: ${mySub?.obtained_marks ?? 0}/${item.total_marks}`;
+            else if (item.due_date) {
+              const diffDays = Math.ceil((new Date(item.due_date) - today) / (1000 * 60 * 60 * 24));
+              remText = diffDays < 0 ? `${Math.abs(diffDays)} days overdue` : `${diffDays} days remaining`;
+            }
+
+            return {
+              id: item.id,
+              title: item.title,
+              courseCode: item.course_code,
+              courseName: item.course_name || item.course_code,
+              dueDate: item.due_date,
+              remainingTime: remText,
+              status,
+              priority: item.priority || 'Medium',
+              description: item.description,
+              instructions: Array.isArray(item.instructions) ? item.instructions : [],
+              totalMarks: item.total_marks || 100,
+              obtainedMarks: mySub?.obtained_marks ?? null,
+              feedback: mySub?.feedback || null,
+              progressStage: stage,
+              resources: item.attachment_name
+                ? [{ id: `att-${item.id}`, title: item.attachment_name, size: item.attachment_size || 'Document', type: 'pdf', data: item.attachment_data || '' }]
+                : [],
+              history: Array.isArray(mySub?.history) ? mySub.history : [],
+              submittedFiles: mySub?.file_name
+                ? [{ name: mySub.file_name, size: mySub.file_size || 'Uploaded', time: mySub.submitted_at ? new Date(mySub.submitted_at).toLocaleString() : 'Submitted' }]
+                : [],
+              isDbBacked: true
+            };
+          });
+          setAssignments(mapped);
+          setSelectedAssignment(prev => mapped.find(m => m.id === prev?.id) || mapped[0]);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not load assignments from DB:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchAssignmentsFromDB();
+    let bc;
+    try {
+      bc = new BroadcastChannel('qgenix_assignments_sync');
+      bc.onmessage = () => fetchAssignmentsFromDB();
+    } catch (_) {}
+    window.addEventListener('qgenix_assignments_updated', fetchAssignmentsFromDB);
+    return () => {
+      if (bc) bc.close();
+      window.removeEventListener('qgenix_assignments_updated', fetchAssignmentsFromDB);
+    };
+  }, [user]);
 
   // Sync state to local storage
   useEffect(() => {
@@ -211,7 +297,7 @@ export default function Assignments() {
 
   // Sync selected assignment with changes
   const activeAssignment = useMemo(() => {
-    return assignments.find(a => a.id === selectedAssignment.id) || selectedAssignment;
+    return assignments.find(a => a.id === selectedAssignment?.id) || assignments[0] || selectedAssignment;
   }, [assignments, selectedAssignment]);
 
   // Statistics calculation
@@ -220,15 +306,15 @@ export default function Assignments() {
     const pending = assignments.filter(a => a.status === 'Pending' || a.status === 'In Progress').length;
     const submitted = assignments.filter(a => a.status === 'Submitted' || a.status === 'Graded' || a.status === 'Reviewed').length;
     
-    // Check overdue: Pending or In Progress where due date has passed
-    const nowStr = '2026-06-20'; // Reference time
+    const nowDate = new Date();
+    const nowStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
     const overdue = assignments.filter(a => 
       (a.status === 'Pending' || a.status === 'In Progress') && 
       new Date(a.dueDate) < new Date(nowStr)
     ).length;
 
     // Average grade computed from graded scores
-    const graded = assignments.filter(a => a.status === 'Graded');
+    const graded = assignments.filter(a => a.status === 'Graded' && a.obtainedMarks !== null);
     const avgScore = graded.length > 0
       ? (graded.reduce((acc, curr) => acc + (curr.obtainedMarks / curr.totalMarks * 100), 0) / graded.length).toFixed(1)
       : '0.0';
@@ -244,7 +330,8 @@ export default function Assignments() {
 
   // Filtered lists logic
   const filteredAssignments = useMemo(() => {
-    const nowStr = '2026-06-20';
+    const nowDate = new Date();
+    const nowStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
     return assignments.filter(a => {
       const matchSearch = a.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           a.courseName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -267,7 +354,8 @@ export default function Assignments() {
 
   // Upcoming non-submitted assignments list (Sorted by nearest deadlines)
   const upcomingAssignments = useMemo(() => {
-    const nowStr = '2026-06-20';
+    const nowDate = new Date();
+    const nowStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
     return assignments
       .filter(a => (a.status === 'Pending' || a.status === 'In Progress') && new Date(a.dueDate) >= new Date(nowStr))
       .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
@@ -275,7 +363,8 @@ export default function Assignments() {
 
   // Overdue warnings list
   const overdueAssignments = useMemo(() => {
-    const nowStr = '2026-06-20';
+    const nowDate = new Date();
+    const nowStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
     return assignments.filter(a => 
       (a.status === 'Pending' || a.status === 'In Progress') && 
       new Date(a.dueDate) < new Date(nowStr)
@@ -287,13 +376,24 @@ export default function Assignments() {
     return ['All', ...new Set(assignments.map(a => a.courseCode))];
   }, [assignments]);
 
-  // Simulated download triggers
+  // Resource download handler (downloads real base64 data if attached)
   const handleDownloadResource = (resource) => {
     setDownloadingId(resource.id);
+    if (resource.data) {
+      const link = document.createElement('a');
+      link.href = resource.data;
+      link.download = resource.title;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setDownloadingId(null);
+      triggerToast(`Downloaded "${resource.title}"`, 'success');
+      return;
+    }
     setTimeout(() => {
       setDownloadingId(null);
-      alert(`Success: Resource file "${resource.title}" successfully downloaded!`);
-    }, 1200);
+      triggerToast(`Resource "${resource.title}" downloaded.`, 'success');
+    }, 600);
   };
 
   // Submission handler
@@ -318,67 +418,91 @@ export default function Assignments() {
     setSelectedFile(file);
   };
 
-  // Submit file logic
+  // Submit file logic (100% DB-backed when assignment is in DB, with local fallback)
   const handleUploadSubmit = () => {
-    if (!selectedFile) return;
+    if (!selectedFile || !activeAssignment) return;
 
     setIsUploading(true);
-    setUploadProgress(10);
+    setUploadProgress(25);
 
-    const interval = setInterval(() => {
-      setUploadProgress(prev => {
-        if (prev >= 90) {
-          clearInterval(interval);
-          return 90;
-        }
-        return prev + 25;
-      });
-    }, 300);
+    const fileSizeStr = (selectedFile.size / (1024 * 1024)).toFixed(2) + ' MB';
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      const fileData = reader.result || '';
+      setUploadProgress(65);
 
-    setTimeout(() => {
-      clearInterval(interval);
-      setUploadProgress(100);
-      
-      setTimeout(() => {
-        // Update assignment in database
-        setAssignments(prev => prev.map(a => {
-          if (a.id === activeAssignment.id) {
-            const timeStr = '2026-06-20 02:40 PM';
-            const newHistoryItem = {
-              version: a.history.length + 1,
-              time: timeStr,
-              count: a.history.length + 1,
-              status: 'Submitted',
-              marks: null
-            };
-            const fileItem = {
-              name: selectedFile.name,
-              size: (selectedFile.size / (1024 * 1024)).toFixed(1) + ' MB',
-              time: timeStr
-            };
-            return {
-              ...a,
-              status: 'Submitted',
-              progressStage: 2, // Submitted stage
-              remainingTime: 'Submitted just now',
-              submittedFiles: [fileItem],
-              history: [newHistoryItem, ...a.history]
-            };
+      if (activeAssignment.isDbBacked) {
+        try {
+          const res = await fetch(`${API_BASE}/api/auth/assignments/${activeAssignment.id}/submit/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              student_uid: studentUid || 'STU-GUEST',
+              student_name: studentName,
+              file_name: selectedFile.name,
+              file_size: fileSizeStr,
+              file_data: fileData
+            })
+          });
+          if (res.ok) {
+            setUploadProgress(100);
+            await fetchAssignmentsFromDB();
+            window.dispatchEvent(new Event('qgenix_assignments_updated'));
+            try {
+              const bc = new BroadcastChannel('qgenix_assignments_sync');
+              bc.postMessage({ type: 'ASSIGNMENT_SUBMITTED', assignmentId: activeAssignment.id });
+              bc.close();
+            } catch (_) {}
+
+            setNotifications(prev => [
+              { id: Date.now(), text: `Submission successful for "${activeAssignment.title}".`, type: 'success', time: 'Just now' },
+              ...prev
+            ]);
+            setIsUploading(false);
+            setUploadProgress(0);
+            setSelectedFile(null);
+            triggerToast('Assignment submitted to database successfully!', 'success');
+            return;
           }
-          return a;
-        }));
+        } catch (err) {
+          console.warn('DB submission error, updating locally:', err);
+        }
+      }
 
-        // Add success notification
-        setNotifications(prev => [
-          { id: Date.now(), text: `Submission successful for "${activeAssignment.title}".`, type: 'success', time: 'Just now' },
-          ...prev
-        ]);
+      // Local fallback update
+      const timeStr = new Date().toLocaleString();
+      setAssignments(prev => prev.map(a => {
+        if (a.id === activeAssignment.id) {
+          const newHistoryItem = {
+            version: (a.history || []).length + 1,
+            time: timeStr,
+            count: (a.history || []).length + 1,
+            status: 'Submitted',
+            marks: null
+          };
+          const fileItem = { name: selectedFile.name, size: fileSizeStr, time: timeStr };
+          return {
+            ...a,
+            status: 'Submitted',
+            progressStage: 2,
+            remainingTime: 'Submitted just now',
+            submittedFiles: [fileItem],
+            history: [newHistoryItem, ...(a.history || [])]
+          };
+        }
+        return a;
+      }));
 
-        setIsUploading(false);
-        setSelectedFile(null);
-        triggerToast('Assignment submitted successfully!', 'success');
-      }, 300);
-    }, 1500);
+      setNotifications(prev => [
+        { id: Date.now(), text: `Submission successful for "${activeAssignment.title}".`, type: 'success', time: 'Just now' },
+        ...prev
+      ]);
+      setIsUploading(false);
+      setUploadProgress(0);
+      setSelectedFile(null);
+      triggerToast('Assignment submitted successfully!', 'success');
+    };
+    reader.readAsDataURL(selectedFile);
   };
 
   // Toast alert trigger

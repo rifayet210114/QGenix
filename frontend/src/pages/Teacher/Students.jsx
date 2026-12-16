@@ -520,7 +520,7 @@ export default function TeacherStudents() {
             onClick={e => e.stopPropagation()}
           >
             {/* Modal Header & Quick Actions Bar */}
-            <div style={{
+            <div className="dossier-sticky-header" style={{
               position: 'sticky',
               top: 0,
               zIndex: 20,
@@ -533,7 +533,7 @@ export default function TeacherStudents() {
               backdropFilter: 'blur(16px)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{
+                <div className="dossier-header-icon" style={{
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
@@ -570,6 +570,7 @@ export default function TeacherStudents() {
                 {/* Close Button */}
                 <button 
                   type="button"
+                  className="dossier-close-btn"
                   onClick={() => setViewingStudent(null)} 
                   style={{ 
                     background: 'rgba(255, 255, 255, 0.05)', 
@@ -591,7 +592,7 @@ export default function TeacherStudents() {
             </div>
 
             {/* Passport Photo Frame & Identity Header */}
-            <div style={{ 
+            <div className="dossier-hero-section" style={{ 
               display: 'flex', 
               flexDirection: 'column', 
               alignItems: 'center', 
@@ -619,7 +620,7 @@ export default function TeacherStudents() {
                   cursor: viewingStudent.profile_picture ? 'pointer' : 'default',
                   transition: 'transform 0.2s ease, box-shadow 0.2s ease'
                 }}
-                className={viewingStudent.profile_picture ? "dossier-photo-clickable" : ""}
+                className={`dossier-photo-frame ${viewingStudent.profile_picture ? "dossier-photo-clickable" : ""}`}
                 title={viewingStudent.profile_picture ? "Click to view full photo & download" : "No photo available"}
                 onClick={() => {
                   if (viewingStudent.profile_picture) {
@@ -717,7 +718,7 @@ export default function TeacherStudents() {
                 <span className="badge badge-primary" style={{ fontFamily: 'monospace', fontSize: '0.82rem', padding: '3px 10px' }}>
                   ID: {viewingStudent.studentId}
                 </span>
-                <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(139, 92, 246, 0.1)', padding: '3px 10px', borderRadius: '12px' }}>
+                <span className="dossier-email-badge" style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(139, 92, 246, 0.1)', padding: '3px 10px', borderRadius: '12px' }}>
                   <Lock size={12} /> {viewingStudent.email}
                 </span>
                 <span className="badge badge-secondary" style={{ fontSize: '0.78rem' }}>
@@ -733,7 +734,7 @@ export default function TeacherStudents() {
             </div>
 
             {/* Key Summary Indicators Bar */}
-            <div style={{ 
+            <div className="dossier-kpi-bar" style={{ 
               display: 'grid', 
               gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', 
               gap: '12px', 
@@ -788,7 +789,7 @@ export default function TeacherStudents() {
             </div>
 
             {/* SEMESTER-WISE SELECTOR TABS */}
-            <div style={{ 
+            <div className="dossier-sem-bar" style={{ 
               padding: '14px 24px 0',
               borderBottom: '1px solid var(--border-color)',
               background: 'rgba(0, 0, 0, 0.15)'
@@ -802,17 +803,19 @@ export default function TeacherStudents() {
                 </span>
               </div>
 
-              {/* 8 Semesters Horizontal Buttons */}
-              <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '12px' }}>
+              {/* 8 Semesters Compact Buttons (No Horizontal Scrollbar) */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingBottom: '12px' }}>
                 {viewingStudent.semesters.map((sem, sIdx) => {
                   const isSelected = activeSemIndex === sIdx;
+                  const shortSemName = (sem.name || '').replace(/\s*Semester/i, ' Sem');
                   return (
                     <button
                       key={sem.name}
                       type="button"
+                      className={`dossier-sem-pill ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => setActiveSemIndex(sIdx)}
                       style={{
-                        padding: '6px 14px',
+                        padding: '6px 11px',
                         borderRadius: '20px',
                         border: isSelected ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-color)',
                         background: isSelected ? 'linear-gradient(135deg, var(--accent-primary), #6366F1)' : 'rgba(255, 255, 255, 0.03)',
@@ -828,7 +831,7 @@ export default function TeacherStudents() {
                         boxShadow: isSelected ? '0 0 12px rgba(139, 92, 246, 0.4)' : 'none'
                       }}
                     >
-                      <span>{sem.name}</span>
+                      <span>{shortSemName}</span>
                       {sem.isCurrent && (
                         <span style={{ 
                           fontSize: '0.62rem', 
@@ -1086,7 +1089,7 @@ export default function TeacherStudents() {
 
                   {/* ================= TAB 3: INSTITUTIONAL & GUARDIAN DOSSIER ================= */}
                   {studentCardTab === 'profile' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '16px' }}>
                       {/* Personal & Contact Details */}
                       <div style={{
                         background: 'var(--bg-secondary)',

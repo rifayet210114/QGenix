@@ -12,6 +12,7 @@ import {
   downloadUniversitySubjectiveExamPDF 
 } from '../../utils/entranceModelQuestionPdf';
 import { API_BASE } from '../../config';
+import { useAuth } from '../../contexts/AuthContext';
 
 /**
  * ============================================================================
@@ -36,6 +37,11 @@ import { API_BASE } from '../../config';
  */
 
 export default function AIExamGenerator() {
+  const { user } = useAuth();
+  const teacherDisplayName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || user?.username || 'Course Faculty');
+
   // Wizard Step (1 to 4)
   const [step, setStep] = useState(1);
   const [generationType, setGenerationType] = useState('mcq'); // 'mcq' | 'descriptive'
@@ -159,13 +165,17 @@ export default function AIExamGenerator() {
   // Fetch teacher's uploaded course resources on load
   useEffect(() => {
     fetchTeacherResources();
-  }, []);
+  }, [user]);
 
   const fetchTeacherResources = async () => {
     setLoadingResources(true);
     try {
       const token = localStorage.getItem('access') || localStorage.getItem('token');
-      const res = await fetch(`${API_BASE}/api/auth/teacher-resources/`, {
+      const idParam = user?.id || user?.institutional_id || user?.email;
+      const url = idParam
+        ? `${API_BASE}/api/auth/teacher-resources/?teacher_id=${encodeURIComponent(idParam)}`
+        : `${API_BASE}/api/auth/teacher-resources/`;
+      const res = await fetch(url, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -742,8 +752,8 @@ export default function AIExamGenerator() {
         includeModelAnswers: viewMode === 'review'
       });
     } else {
-      const activeSet = (generatedExamSets && generatedExamSets[targetSetIdx]) ? generatedExamSets[targetSetIdx] : null;
-      const setLabel = activeSet?.set_name || examSetNames[targetSetIdx] || setName || 'SET: A';
+      const activeSet = (generatedExamSets && generatedExamSets[targetIdx]) ? generatedExamSets[targetIdx] : null;
+      const mcqSetLabel = activeSet?.set_name || examSetNames[targetIdx] || setName || 'SET: A';
       const qListToPrint = (activeSet?.questions && activeSet.questions.length > 0) ? activeSet.questions : questions;
 
       downloadEntranceModelQuestionPDF({
@@ -754,7 +764,7 @@ export default function AIExamGenerator() {
         semesterExam: semesterExam,
         courseCode: courseCode,
         courseTitle: courseTitle,
-        setName: setLabel,
+        setName: mcqSetLabel,
         questions: qListToPrint,
         totalMarks: totalMarks,
         timeAllowed: timeAllowed,
@@ -794,7 +804,7 @@ export default function AIExamGenerator() {
         time_allowed: timeAllowed,
         full_marks: totalMarks,
         instructions: instructions,
-        teacher: localStorage.getItem('user_name') || 'Course Faculty',
+        teacher: teacherDisplayName,
         difficulty: difficulty,
         generation_type: generationType,
         exam_sets: generatedExamSets.length > 0 ? generatedExamSets : (
@@ -1024,7 +1034,7 @@ export default function AIExamGenerator() {
                 <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f1f5f9' }}>Examination Header Details</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.8rem', fontWeight: 600, color: '#94a3b8' }}>
                     Institution Name
@@ -1247,7 +1257,7 @@ export default function AIExamGenerator() {
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.8rem', fontWeight: 600, color: '#94a3b8' }}>
                     Course Document
@@ -2303,16 +2313,14 @@ export default function AIExamGenerator() {
                       {/* Batch Filter */}
                       <select
                         className="input-field"
-                        style={{ width: '140px', padding: '7px 10px', fontSize: '0.82rem' }}
+                        style={{ width: '160px', padding: '7px 10px', fontSize: '0.82rem' }}
                         value={selectedBatchFilter}
                         onChange={(e) => setSelectedBatchFilter(e.target.value)}
                       >
                         <option value="ALL">All Batches</option>
-                        <option value="2021">Batch 2021</option>
-                        <option value="2022">Batch 2022</option>
-                        <option value="2023">Batch 2023</option>
-                        <option value="2024">Batch 2024</option>
-                        <option value="2026">Batch 2026</option>
+                        {Array.from(new Set(enrolledStudents.map(st => st.batch).filter(Boolean))).sort().map(bName => (
+                          <option key={bName} value={bName}>{bName}</option>
+                        ))}
                       </select>
 
                       {/* Search Query */}
@@ -2389,7 +2397,11 @@ export default function AIExamGenerator() {
                       ) : (
                         enrolledStudents
                           .filter(st => {
-                            if (selectedBatchFilter !== 'ALL' && String(st.batch || '') !== selectedBatchFilter) return false;
+                            if (selectedBatchFilter !== 'ALL') {
+                              const stBatch = String(st.batch || '').toLowerCase();
+                              const fBatch = selectedBatchFilter.toLowerCase();
+                              if (stBatch !== fBatch && !stBatch.includes(fBatch)) return false;
+                            }
                             if (studentSearchQuery) {
                               const q = studentSearchQuery.toLowerCase();
                               const name = (st.name || st.username || '').toLowerCase();
@@ -2931,7 +2943,7 @@ export default function AIExamGenerator() {
               </div>
 
               {/* Marks & Complexity */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: '600' }}>
                     Marks Allocated (Right Margin)

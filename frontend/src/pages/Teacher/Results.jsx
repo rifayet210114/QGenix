@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import Card from '../../components/Card';
 import { useAdminData, calculateGradeFromPolicy } from '../../contexts/AdminDataContext';
+import { useAuth } from '../../contexts/AuthContext';
 
 // ----------------------------------------------------------------------------
 // 1. MOCK DATA: STUDENT LIST FOR ROSTER INPUT
@@ -61,6 +62,20 @@ const initialGlobalResults = [
 ];
 
 export default function TeacherResults() {
+  const { user } = useAuth();
+  const teacherDisplayName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || user?.username || 'Course Faculty');
+
+  const { 
+    batches = [], 
+    courses = [], 
+    students = [], 
+    gradingScale = [], 
+    submittedExamResults = [],
+    submitTeacherExamResults 
+  } = useAdminData();
+
   const [isLightMode, setIsLightMode] = useState(document.body.classList.contains('light-mode'));
   
   useEffect(() => {
@@ -71,11 +86,34 @@ export default function TeacherResults() {
     return () => observer.disconnect();
   }, []);
 
-  // Sync state with dynamic localStorage
+  // Sync state with DB submittedExamResults (fallback to localStorage/initialGlobalResults when DB has none)
   const [globalResults, setGlobalResults] = useState(() => {
-    const saved = localStorage.getItem('qgenix_teacher_results');
-    return saved ? JSON.parse(saved) : initialGlobalResults;
+    try {
+      const saved = localStorage.getItem('qgenix_teacher_results');
+      return saved ? JSON.parse(saved) : initialGlobalResults;
+    } catch (_) {
+      return initialGlobalResults;
+    }
   });
+
+  useEffect(() => {
+    if (Array.isArray(submittedExamResults) && submittedExamResults.length > 0) {
+      const dbMapped = submittedExamResults.map(r => ({
+        id: r.id,
+        studentId: r.student_uid,
+        studentName: r.student_name,
+        examName: r.exam_name,
+        code: r.course_code,
+        score: `${r.obtained_marks}/${r.max_marks}`,
+        percentage: Math.round(Number(r.percentage) || 0),
+        grade: r.grade,
+        date: (r.submitted_at || '').split(' ')[0] || new Date().toISOString().split('T')[0],
+        semester: r.semester,
+        batch: r.batch
+      }));
+      setGlobalResults(dbMapped);
+    }
+  }, [submittedExamResults]);
 
   useEffect(() => {
     localStorage.setItem('qgenix_teacher_results', JSON.stringify(globalResults));
@@ -102,14 +140,20 @@ export default function TeacherResults() {
     return groups;
   }, [selectedStudent, globalResults]);
 
-  // GPA calculation helper
+  // GPA calculation helper (matches Admin grading policy)
   const getGpaFromPercentage = (pct) => {
-    if (pct >= 90) return 4.0;
-    if (pct >= 80) return 3.75;
-    if (pct >= 70) return 3.00;
-    if (pct >= 60) return 2.50;
-    if (pct >= 50) return 2.00;
-    return 0.0;
+    if (gradingScale && gradingScale.length > 0) {
+      return calculateGradeFromPolicy(pct, gradingScale).gpa;
+    }
+    if (pct >= 80) return 4.00;
+    if (pct >= 75) return 3.75;
+    if (pct >= 70) return 3.50;
+    if (pct >= 65) return 3.25;
+    if (pct >= 60) return 3.00;
+    if (pct >= 55) return 2.75;
+    if (pct >= 50) return 2.50;
+    if (pct >= 40) return 2.00;
+    return 0.00;
   };
 
   // Student stats calculator
@@ -147,13 +191,6 @@ export default function TeacherResults() {
   const [studentMarksInputs, setStudentMarksInputs] = useState({});
 
   // Simulated indicators
-  const { 
-    batches = [], 
-    courses = [], 
-    students = [], 
-    gradingScale = [], 
-    submitTeacherExamResults 
-  } = useAdminData();
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
   const [toastMessage, setToastMessage] = useState(null);
@@ -320,7 +357,7 @@ export default function TeacherResults() {
             course_title: courseTitle,
             exam_name: pubExamName,
             max_marks: pubMaxMarks,
-            submitted_by: 'Course Faculty',
+            submitted_by: teacherDisplayName,
             results: newResultsToPublish.map(r => ({
               student_uid: r.studentId,
               student_name: r.studentName,
@@ -710,9 +747,9 @@ export default function TeacherResults() {
                         style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
                       >
                         <option value="All" style={{ background: 'var(--bg-primary)' }}>All Semesters</option>
-                        <option value="4th Semester" style={{ background: 'var(--bg-primary)' }}>4th Semester</option>
-                        <option value="5th Semester" style={{ background: 'var(--bg-primary)' }}>5th Semester</option>
-                        <option value="6th Semester" style={{ background: 'var(--bg-primary)' }}>6th Semester</option>
+                        {Array.from(new Set(globalResults.map(r => r.semester).filter(Boolean))).sort().map(sem => (
+                          <option key={sem} value={sem} style={{ background: 'var(--bg-primary)' }}>{sem}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -728,9 +765,12 @@ export default function TeacherResults() {
                         style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
                       >
                         <option value="All" style={{ background: 'var(--bg-primary)' }}>All Batches</option>
-                        <option value="Batch 20" style={{ background: 'var(--bg-primary)' }}>Batch 20</option>
-                        <option value="Batch 21" style={{ background: 'var(--bg-primary)' }}>Batch 21</option>
-                        <option value="Batch 22" style={{ background: 'var(--bg-primary)' }}>Batch 22</option>
+                        {Array.from(new Set([
+                          ...(batches || []).map(b => b.name),
+                          ...globalResults.map(r => r.batch)
+                        ].filter(Boolean))).sort().map(b => (
+                          <option key={b} value={b} style={{ background: 'var(--bg-primary)' }}>{b}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -746,7 +786,10 @@ export default function TeacherResults() {
                         style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
                       >
                         <option value="All" style={{ background: 'var(--bg-primary)' }}>All Courses</option>
-                        {Object.keys(courseDetailsMap).map(code => (
+                        {Array.from(new Set([
+                          ...availableCourses.map(c => c.code),
+                          ...globalResults.map(r => r.code)
+                        ].filter(Boolean))).sort().map(code => (
                           <option key={code} value={code} style={{ background: 'var(--bg-primary)' }}>{code}</option>
                         ))}
                       </select>

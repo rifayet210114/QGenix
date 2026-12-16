@@ -517,7 +517,7 @@ export default function StudentDashboard() {
         }} />
 
         {/* Left Column: Greeting & Action */}
-        <div style={{ flex: '1', minWidth: '320px', display: 'flex', alignItems: 'center', gap: '20px', zIndex: 2 }}>
+        <div style={{ flex: '1', minWidth: 'min(100%, 260px)', display: 'flex', alignItems: 'center', gap: '20px', zIndex: 2, flexWrap: 'wrap' }}>
           {avatarPhoto ? (
             <img 
               src={avatarPhoto} 

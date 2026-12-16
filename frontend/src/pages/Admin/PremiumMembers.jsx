@@ -445,7 +445,7 @@ export default function PremiumMembers() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
           
           {/* Search Box */}
-          <div style={{ position: 'relative', minWidth: '280px', flex: 1 }}>
+          <div style={{ position: 'relative', minWidth: 'min(100%, 240px)', flex: 1 }}>
             <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input 
               type="text"

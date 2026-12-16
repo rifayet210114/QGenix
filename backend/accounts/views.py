@@ -21,7 +21,9 @@ from .models import (
     SystemSetting, FacultyBiometricLog, FacultyLeaveQuota, FacultyLeaveRecord, FacultySyllabusProgress,
     ClassAttendance, AIQuestionPaper, AITokenUsageLog, BiometricShiftPolicy, FacultyTimesheetEntry,
     TeacherCourseResource,
-    OnlineClassSession
+    OnlineClassSession,
+    Assignment,
+    AssignmentSubmission
 )
 from .serializers import (
     CustomTokenObtainPairSerializer, 
@@ -44,7 +46,9 @@ from .serializers import (
     AIQuestionPaperSerializer,
     GradingScaleRuleSerializer,
     StudentExamResultSerializer,
-    OnlineClassSessionSerializer
+    OnlineClassSessionSerializer,
+    AssignmentSerializer,
+    AssignmentSubmissionSerializer
 )
 import time
 import urllib.request
@@ -173,14 +177,27 @@ class CustomLoginView(TokenObtainPairView):
 
 class CurrentUserView(APIView):
     """
-    GET /api/auth/me/
-    Returns the authenticated user profile information.
+    GET / PATCH /api/auth/me/
+    Returns or updates the authenticated user profile information.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
+
+    def patch(self, request):
+        user = request.user
+        allowed_fields = ['first_name', 'last_name', 'phone_number', 'designation', 'profile_picture']
+        updated = False
+        for field in allowed_fields:
+            if field in request.data:
+                setattr(user, field, request.data[field])
+                updated = True
+        if updated:
+            user.save()
+        serializer = UserSerializer(user)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 class ChangePasswordView(APIView):
     """
@@ -2453,7 +2470,7 @@ class FacultyDossierView(APIView):
                 'badge': badge_class
             })
 
-        # 3. Faculty Leave Quotas & History
+        # 3. Faculty Leave Quotas & History (100% Real DB Records)
         quota, _ = FacultyLeaveQuota.objects.get_or_create(teacher=teacher)
         leave_categories = [
             {'name': 'Casual Leave (CL)', 'taken': quota.casual_taken, 'quota': quota.casual_quota, 'remaining': max(0, quota.casual_quota - quota.casual_taken), 'color': '#8B5CF6'},
@@ -2461,25 +2478,21 @@ class FacultyDossierView(APIView):
             {'name': 'Academic Duty Leave (DL)', 'taken': quota.academic_duty_taken, 'quota': quota.academic_duty_quota, 'remaining': max(0, quota.academic_duty_quota - quota.academic_duty_taken), 'color': '#10B981'},
             {'name': 'Earned Leave (EL)', 'taken': quota.earned_taken, 'quota': quota.earned_quota, 'remaining': max(0, quota.earned_quota - quota.earned_taken), 'color': '#F59E0B'},
         ]
+        db_leaves = FacultyLeaveRecord.objects.filter(teacher=teacher).order_by('-created_at')
         leave_history = [
             {
-                'id': f'LV-{teacher.id}-084',
-                'type': 'Medical Leave (ML)',
-                'dates': '12 Oct 2026 - 13 Oct 2026',
-                'days': 2,
-                'reason': 'Seasonal viral influenza & prescribed physician rest',
-                'approvedBy': 'Prof. Dr. Mahbubur Rahman (HoD, CSE)',
-                'status': 'Approved & Logged'
-            },
-            {
-                'id': f'LV-{teacher.id}-061',
-                'type': 'Casual Leave (CL)',
-                'dates': '24 Sep 2026',
-                'days': 1,
-                'reason': 'Urgent family engagement & personal commitment',
-                'approvedBy': 'Prof. Dr. Mahbubur Rahman (HoD, CSE)',
-                'status': 'Approved & Logged'
+                'id': f'LV-{lv.id}',
+                'db_id': lv.id,
+                'type': lv.leave_type,
+                'startDate': lv.start_date,
+                'endDate': lv.end_date,
+                'dates': f"{lv.start_date} - {lv.end_date}" if lv.start_date != lv.end_date else lv.start_date,
+                'days': lv.days,
+                'reason': lv.reason,
+                'approvedBy': lv.approved_by,
+                'status': lv.status
             }
+            for lv in db_leaves
         ]
 
         # 4. Real Database Timesheet Logs for this Teacher
@@ -4330,76 +4343,111 @@ class StudentSubmitExamView(APIView):
             if not questions_list and matched_set:
                 questions_list = matched_set.get('question_sets', [])
 
-            # Automatic evaluation logic
             breakdown = []
             correct_count = 0
             wrong_count = 0
             unattempted_count = 0
-            total_questions = len(questions_list)
-            marks_per_q = full_marks / max(1, total_questions)
+            is_descriptive = (generation_type == 'descriptive')
 
-            for idx, q in enumerate(questions_list):
-                q_id = str(q.get('id') or (idx + 1))
-                student_ans = answers.get(q_id)
-                if student_ans is None:
-                    student_ans = answers.get(str(idx + 1)) or answers.get(idx + 1)
+            if is_descriptive:
+                q_sets = matched_set.get('question_sets', []) if matched_set else (payload.get('questions', []))
+                flat_subs = []
+                for qs_idx, qset in enumerate(q_sets):
+                    if isinstance(qset, dict) and isinstance(qset.get('sub_questions'), list):
+                        for sq_idx, sq in enumerate(qset['sub_questions']):
+                            flat_subs.append((qs_idx + 1, sq_idx + 1, sq))
+                    elif isinstance(qset, dict):
+                        flat_subs.append((qs_idx + 1, 1, qset))
 
-                correct_ans = str(q.get('correct_answer') or q.get('answer') or 'a').strip()
-                explanation = q.get('explanation') or ''
-                q_marks = float(q.get('marks') or marks_per_q)
+                total_questions = len(flat_subs)
+                for q_num, sub_num, sq in flat_subs:
+                    sq_id = str(sq.get('id') or f"{q_num}{chr(96 + sub_num)}")
+                    student_ans = answers.get(sq_id) or answers.get(str(q_num)) or ''
+                    if not str(student_ans).strip():
+                        unattempted_count += 1
+                    sq_marks = float(sq.get('marks') or (full_marks / max(1, total_questions)))
+                    breakdown.append({
+                        'id': sq_id,
+                        'question': sq.get('question') or f"Question {q_num}.({chr(96 + sub_num)})",
+                        'student_answer': str(student_ans),
+                        'model_answer': sq.get('model_answer') or '',
+                        'is_correct': None,
+                        'needs_manual_grading': True,
+                        'marks': sq_marks,
+                        'awarded_marks': 0.0,
+                        'explanation': sq.get('model_answer') or ''
+                    })
+                obtained_marks = 0.0
+                percentage = 0.0
+                assigned_grade = 'Pending'
+                assigned_gpa = 0.0
+            else:
+                total_questions = len(questions_list)
+                marks_per_q = full_marks / max(1, total_questions)
 
-                clean_student_ans = str(student_ans).strip().lower() if student_ans is not None else ''
-                clean_correct_ans = correct_ans.strip().lower()
+                for idx, q in enumerate(questions_list):
+                    q_id = str(q.get('id') or (idx + 1))
+                    student_ans = answers.get(q_id)
+                    if student_ans is None:
+                        student_ans = answers.get(str(idx + 1)) or answers.get(idx + 1)
 
-                if not clean_student_ans:
-                    unattempted_count += 1
-                    is_correct = False
-                    awarded = 0.0
-                elif clean_student_ans == clean_correct_ans or clean_student_ans in [clean_correct_ans, f"({clean_correct_ans})"]:
-                    correct_count += 1
-                    is_correct = True
-                    awarded = q_marks
-                else:
-                    wrong_count += 1
-                    is_correct = False
-                    awarded = 0.0
+                    correct_ans = str(q.get('correct_answer') or q.get('answer') or 'a').strip()
+                    explanation = q.get('explanation') or ''
+                    q_marks = float(q.get('marks') or marks_per_q)
 
-                breakdown.append({
-                    'id': q.get('id') or (idx + 1),
-                    'question': q.get('question') or f"Question {idx+1}",
-                    'options': q.get('options', {}),
-                    'student_answer': student_ans or '',
-                    'correct_answer': correct_ans,
-                    'is_correct': is_correct,
-                    'marks': q_marks,
-                    'awarded_marks': awarded,
-                    'explanation': explanation
-                })
+                    clean_student_ans = str(student_ans).strip().lower() if student_ans is not None else ''
+                    clean_correct_ans = correct_ans.strip().lower()
 
-            obtained_marks = round(sum(item['awarded_marks'] for item in breakdown), 2)
-            percentage = round((obtained_marks / full_marks) * 100, 2) if full_marks > 0 else 0.0
+                    if not clean_student_ans:
+                        unattempted_count += 1
+                        is_correct = False
+                        awarded = 0.0
+                    elif clean_student_ans == clean_correct_ans or clean_student_ans in [clean_correct_ans, f"({clean_correct_ans})"]:
+                        correct_count += 1
+                        is_correct = True
+                        awarded = q_marks
+                    else:
+                        wrong_count += 1
+                        is_correct = False
+                        awarded = 0.0
 
-            # Compute Grade & GPA using GradingScaleRule
-            rules = GradingScaleRule.objects.all().order_by('-min_marks')
-            assigned_grade = None
-            assigned_gpa = None
-            for r in rules:
-                if percentage >= r.min_marks:
-                    assigned_grade = r.grade
-                    assigned_gpa = r.gpa
-                    break
+                    breakdown.append({
+                        'id': q.get('id') or (idx + 1),
+                        'question': q.get('question') or f"Question {idx+1}",
+                        'options': q.get('options', {}),
+                        'student_answer': student_ans or '',
+                        'correct_answer': correct_ans,
+                        'is_correct': is_correct,
+                        'needs_manual_grading': False,
+                        'marks': q_marks,
+                        'awarded_marks': awarded,
+                        'explanation': explanation
+                    })
 
-            if assigned_grade is None:
-                if percentage >= 80: assigned_grade, assigned_gpa = 'A+', 4.00
-                elif percentage >= 75: assigned_grade, assigned_gpa = 'A', 3.75
-                elif percentage >= 70: assigned_grade, assigned_gpa = 'A-', 3.50
-                elif percentage >= 65: assigned_grade, assigned_gpa = 'B+', 3.25
-                elif percentage >= 60: assigned_grade, assigned_gpa = 'B', 3.00
-                elif percentage >= 55: assigned_grade, assigned_gpa = 'B-', 2.75
-                elif percentage >= 50: assigned_grade, assigned_gpa = 'C+', 2.50
-                elif percentage >= 45: assigned_grade, assigned_gpa = 'C', 2.25
-                elif percentage >= 40: assigned_grade, assigned_gpa = 'D', 2.00
-                else: assigned_grade, assigned_gpa = 'F', 0.00
+                obtained_marks = round(sum(item['awarded_marks'] for item in breakdown), 2)
+                percentage = round((obtained_marks / full_marks) * 100, 2) if full_marks > 0 else 0.0
+
+                # Compute Grade & GPA using GradingScaleRule
+                rules = GradingScaleRule.objects.all().order_by('-min_marks')
+                assigned_grade = None
+                assigned_gpa = None
+                for r in rules:
+                    if percentage >= r.min_marks:
+                        assigned_grade = r.grade
+                        assigned_gpa = r.gpa
+                        break
+
+                if assigned_grade is None:
+                    if percentage >= 80: assigned_grade, assigned_gpa = 'A+', 4.00
+                    elif percentage >= 75: assigned_grade, assigned_gpa = 'A', 3.75
+                    elif percentage >= 70: assigned_grade, assigned_gpa = 'A-', 3.50
+                    elif percentage >= 65: assigned_grade, assigned_gpa = 'B+', 3.25
+                    elif percentage >= 60: assigned_grade, assigned_gpa = 'B', 3.00
+                    elif percentage >= 55: assigned_grade, assigned_gpa = 'B-', 2.75
+                    elif percentage >= 50: assigned_grade, assigned_gpa = 'C+', 2.50
+                    elif percentage >= 45: assigned_grade, assigned_gpa = 'C', 2.25
+                    elif percentage >= 40: assigned_grade, assigned_gpa = 'D', 2.00
+                    else: assigned_grade, assigned_gpa = 'F', 0.00
 
             student_name = ''
             batch_name = ''
@@ -4415,6 +4463,8 @@ class StudentSubmitExamView(APIView):
                 semester_name = '5th Semester'
 
             breakdown_payload = {
+                'generation_type': generation_type,
+                'needs_manual_grading': is_descriptive,
                 'total_questions': total_questions,
                 'correct_count': correct_count,
                 'wrong_count': wrong_count,
@@ -4439,9 +4489,9 @@ class StudentSubmitExamView(APIView):
                     'percentage': percentage,
                     'grade': assigned_grade,
                     'gpa': assigned_gpa,
-                    'is_published': True,
+                    'is_published': not is_descriptive,
                     'submitted_by': student_name,
-                    'published_at': timezone.now(),
+                    'published_at': None if is_descriptive else timezone.now(),
                     'breakdown': json.dumps(breakdown_payload)
                 }
             )
@@ -5186,3 +5236,534 @@ class StudentResultsHubView(APIView):
             'leaderboard': leaderboard,
             'total_cohort_students': total_cohort_students
         })
+
+
+class AssignmentViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for Assignments & Student Submissions (100% SQLite DB-backed).
+    """
+    queryset = Assignment.objects.all().order_by('-created_at')
+    serializer_class = AssignmentSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        qs = Assignment.objects.all().prefetch_related('submissions').order_by('-created_at')
+        batch = self.request.query_params.get('batch')
+        semester = self.request.query_params.get('semester')
+        course_code = self.request.query_params.get('course_code')
+        teacher = self.request.query_params.get('teacher')
+
+        if batch and batch != 'All':
+            b_digits = ''.join(filter(str.isdigit, batch))
+            q_b = models.Q(batch__iexact='All') | models.Q(batch__iexact=batch) | models.Q(batch__icontains=batch)
+            if b_digits:
+                q_b |= models.Q(batch__icontains=b_digits)
+            qs = qs.filter(q_b)
+
+        if semester and semester != 'All':
+            qs = qs.filter(models.Q(semester__iexact='All') | models.Q(semester__iexact=semester))
+
+        if course_code and course_code != 'All':
+            qs = qs.filter(course_code__iexact=course_code)
+
+        if teacher:
+            qs = qs.filter(teacher_name__icontains=teacher.strip())
+
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        title = (data.get('title') or '').strip()
+        course_code = (data.get('course_code') or data.get('courseCode') or '').strip()
+        if not title or not course_code:
+            return Response({'error': 'Title and course_code are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        course_name = (data.get('course_name') or data.get('courseName') or course_code).strip()
+        batch = (data.get('batch') or 'All').strip()
+        semester = (data.get('semester') or 'All').strip()
+        teacher_name = (data.get('teacher_name') or data.get('teacher') or 'Course Instructor').strip()
+        due_date = (data.get('due_date') or data.get('dueDate') or '').strip()
+        priority = (data.get('priority') or 'Medium').strip()
+        try:
+            total_marks = float(data.get('total_marks') or data.get('totalMarks') or 100)
+        except (ValueError, TypeError):
+            total_marks = 100.0
+        description = (data.get('description') or '').strip()
+        instructions = data.get('instructions') or []
+        if isinstance(instructions, str):
+            instructions = [line.strip() for line in instructions.splitlines() if line.strip()]
+
+        teacher_user = None
+        if request.user and request.user.is_authenticated and getattr(request.user, 'role', '') == 'TEACHER':
+            teacher_user = request.user
+        else:
+            teacher_user = CustomUser.objects.filter(role='TEACHER').filter(
+                models.Q(username__iexact=teacher_name) |
+                models.Q(first_name__icontains=teacher_name.split()[0] if teacher_name else '')
+            ).first()
+
+        assignment = Assignment.objects.create(
+            title=title,
+            course_code=course_code,
+            course_name=course_name,
+            batch=batch,
+            semester=semester,
+            teacher=teacher_user,
+            teacher_name=teacher_name,
+            due_date=due_date,
+            priority=priority,
+            total_marks=total_marks,
+            description=description,
+            instructions=instructions,
+            attachment_name=data.get('attachment_name', ''),
+            attachment_size=data.get('attachment_size', ''),
+            attachment_data=data.get('attachment_data', '')
+        )
+
+        # Create initial Pending submission records for matching real DB students
+        student_qs = CustomUser.objects.filter(role='STUDENT', is_active=True)
+        if batch and batch.lower() != 'all':
+            b_digits = ''.join(filter(str.isdigit, batch))
+            q_batch = models.Q(batch__iexact=batch) | models.Q(batch__icontains=batch)
+            if b_digits:
+                q_batch |= models.Q(batch__icontains=b_digits)
+            student_qs = student_qs.filter(q_batch)
+
+        for st in student_qs[:200]:
+            s_uid = st.institutional_id or st.username or f"STU-{st.id}"
+            s_name = f"{st.first_name} {st.last_name}".strip() or st.username
+            AssignmentSubmission.objects.get_or_create(
+                assignment=assignment,
+                student_uid=s_uid,
+                defaults={
+                    'student': st,
+                    'student_name': s_name,
+                    'batch': st.batch or batch,
+                    'status': 'Pending'
+                }
+            )
+
+        try:
+            Notice.objects.create(
+                title=f"New Assignment: {title} ({course_code})",
+                category='Academic',
+                audience='All Students & Teachers',
+                priority='High' if priority == 'High' else 'Medium',
+                pinned=False,
+                author=teacher_name,
+                date=datetime.now().strftime('%Y-%m-%d'),
+                content=f"Assignment '{title}' for {course_code} ({batch}, {semester}) has been published. Deadline: {due_date}. Total Marks: {int(total_marks)}."
+            )
+            AuditLog.objects.create(
+                user=teacher_name,
+                action='Assignment Published',
+                category='Assignments',
+                target=f"{course_code} - {title} ({batch})",
+                timestamp=datetime.now().strftime('%I:%M %p'),
+                status='Success'
+            )
+        except Exception:
+            pass
+
+        return Response(AssignmentSerializer(assignment).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='submit')
+    def submit_work(self, request, pk=None):
+        from django.utils import timezone
+        assignment = self.get_object()
+        student_uid = str(request.data.get('student_uid') or request.data.get('student_id') or '').strip()
+        student_name = str(request.data.get('student_name') or '').strip()
+
+        student_obj = None
+        if request.user and request.user.is_authenticated and getattr(request.user, 'role', '') == 'STUDENT':
+            student_obj = request.user
+            if not student_uid:
+                student_uid = student_obj.institutional_id or student_obj.username
+            if not student_name:
+                student_name = f"{student_obj.first_name} {student_obj.last_name}".strip() or student_obj.username
+        elif student_uid:
+            student_obj = CustomUser.objects.filter(
+                models.Q(institutional_id__iexact=student_uid) | models.Q(username__iexact=student_uid),
+                role='STUDENT'
+            ).first()
+            if student_obj and not student_name:
+                student_name = f"{student_obj.first_name} {student_obj.last_name}".strip() or student_obj.username
+
+        if not student_uid:
+            return Response({'error': 'student_uid is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        file_name = request.data.get('file_name', 'submission.pdf')
+        file_size = request.data.get('file_size', '1.0 MB')
+        file_data = request.data.get('file_data', '')
+        now_dt = timezone.now()
+        time_str = now_dt.strftime('%Y-%m-%d %I:%M %p')
+
+        sub, created = AssignmentSubmission.objects.get_or_create(
+            assignment=assignment,
+            student_uid=student_uid,
+            defaults={
+                'student': student_obj,
+                'student_name': student_name or student_uid,
+                'batch': student_obj.batch if student_obj else assignment.batch,
+                'status': 'Submitted'
+            }
+        )
+
+        hist = list(sub.history or [])
+        hist.insert(0, {
+            'version': len(hist) + 1,
+            'time': time_str,
+            'count': len(hist) + 1,
+            'status': 'Submitted',
+            'marks': None
+        })
+        sub.student = student_obj or sub.student
+        sub.student_name = student_name or sub.student_name
+        sub.status = 'Submitted'
+        sub.file_name = file_name
+        sub.file_size = file_size
+        if file_data:
+            sub.file_data = file_data
+        sub.history = hist
+        sub.submitted_at = now_dt
+        sub.save()
+
+        return Response(AssignmentSubmissionSerializer(sub).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='grade')
+    def grade_submission(self, request, pk=None):
+        from django.utils import timezone
+        assignment = self.get_object()
+        student_uid = str(request.data.get('student_uid') or request.data.get('student_id') or '').strip()
+        if not student_uid:
+            return Response({'error': 'student_uid is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            marks = float(request.data.get('obtained_marks', request.data.get('marks', 0)))
+        except (ValueError, TypeError):
+            return Response({'error': 'Valid obtained_marks is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        feedback = str(request.data.get('feedback') or '').strip()
+        sub = AssignmentSubmission.objects.filter(assignment=assignment, student_uid=student_uid).first()
+        if not sub:
+            return Response({'error': 'Submission not found for this student.'}, status=status.HTTP_404_NOT_FOUND)
+
+        sub.obtained_marks = marks
+        sub.feedback = feedback
+        sub.status = 'Graded'
+        sub.graded_at = timezone.now()
+        hist = list(sub.history or [])
+        if hist:
+            hist[0]['status'] = 'Graded'
+            hist[0]['marks'] = marks
+            sub.history = hist
+        sub.save()
+
+        return Response(AssignmentSubmissionSerializer(sub).data, status=status.HTTP_200_OK)
+
+
+class FacultyLeaveView(APIView):
+    """
+    GET / POST / DELETE /api/auth/faculty-leave/
+    Allows teachers to view leave quotas, submit leave applications, and cancel pending leaves.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def _resolve_teacher(self, request):
+        identifier = (
+            request.query_params.get('teacher_id') or
+            request.data.get('teacher_id') or
+            request.query_params.get('email') or
+            request.data.get('email') or
+            request.query_params.get('username') or
+            request.data.get('username')
+        )
+        if identifier:
+            clean_id = str(identifier).strip()
+            t = None
+            if clean_id.startswith('FAC-') and clean_id.replace('FAC-', '').isdigit():
+                t = CustomUser.objects.filter(role='TEACHER', id=int(clean_id.replace('FAC-', ''))).first()
+            if not t and clean_id.isdigit():
+                t = CustomUser.objects.filter(role='TEACHER', id=int(clean_id)).first()
+            if not t:
+                t = CustomUser.objects.filter(role='TEACHER', institutional_id__iexact=clean_id).first()
+            if not t:
+                t = CustomUser.objects.filter(role='TEACHER', email__iexact=clean_id).first()
+            if not t:
+                t = CustomUser.objects.filter(role='TEACHER', username__iexact=clean_id).first()
+            if t:
+                return t
+        if request.user and request.user.is_authenticated and getattr(request.user, 'role', '') == 'TEACHER':
+            return request.user
+        return CustomUser.objects.filter(role='TEACHER').first()
+
+    def get(self, request):
+        teacher = self._resolve_teacher(request)
+        if not teacher:
+            return Response({'error': 'Teacher not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        quota, _ = FacultyLeaveQuota.objects.get_or_create(teacher=teacher)
+        records = FacultyLeaveRecord.objects.filter(teacher=teacher).order_by('-created_at')
+
+        return Response({
+            'teacher_id': teacher.institutional_id or f"FAC-{teacher.id}",
+            'teacher_name': teacher.get_full_name() or teacher.username,
+            'quotas': [
+                {'key': 'Casual Leave', 'name': 'Casual Leave (CL)', 'quota': quota.casual_quota, 'taken': quota.casual_taken, 'remaining': max(0, quota.casual_quota - quota.casual_taken), 'color': '#8B5CF6'},
+                {'key': 'Medical Leave', 'name': 'Medical Leave (ML)', 'quota': quota.medical_quota, 'taken': quota.medical_taken, 'remaining': max(0, quota.medical_quota - quota.medical_taken), 'color': '#3B82F6'},
+                {'key': 'Academic Duty', 'name': 'Academic Duty Leave (DL)', 'quota': quota.academic_duty_quota, 'taken': quota.academic_duty_taken, 'remaining': max(0, quota.academic_duty_quota - quota.academic_duty_taken), 'color': '#10B981'},
+                {'key': 'Earned Leave', 'name': 'Earned Leave (EL)', 'quota': quota.earned_quota, 'taken': quota.earned_taken, 'remaining': max(0, quota.earned_quota - quota.earned_taken), 'color': '#F59E0B'},
+            ],
+            'records': [
+                {
+                    'id': r.id,
+                    'leave_type': r.leave_type,
+                    'start_date': r.start_date,
+                    'end_date': r.end_date,
+                    'days': r.days,
+                    'reason': r.reason,
+                    'approved_by': r.approved_by,
+                    'status': r.status,
+                    'created_at': r.created_at.strftime('%Y-%m-%d %I:%M %p') if r.created_at else ''
+                }
+                for r in records
+            ]
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        teacher = self._resolve_teacher(request)
+        if not teacher:
+            return Response({'error': 'Teacher not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        leave_type = str(request.data.get('leave_type') or 'Casual Leave').strip()
+        start_date = str(request.data.get('start_date') or '').strip()
+        end_date = str(request.data.get('end_date') or start_date).strip()
+        reason = str(request.data.get('reason') or '').strip()
+
+        if not start_date or not reason:
+            return Response({'error': 'start_date and reason are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            d1 = datetime.strptime(start_date, '%Y-%m-%d').date()
+            d2 = datetime.strptime(end_date, '%Y-%m-%d').date()
+            days = max(1, (d2 - d1).days + 1)
+        except Exception:
+            days = int(request.data.get('days') or 1)
+
+        quota, _ = FacultyLeaveQuota.objects.get_or_create(teacher=teacher)
+        lt_lower = leave_type.lower()
+        if 'casual' in lt_lower:
+            quota.casual_taken += days
+        elif 'medical' in lt_lower:
+            quota.medical_taken += days
+        elif 'academic' in lt_lower or 'duty' in lt_lower:
+            quota.academic_duty_taken += days
+        elif 'earned' in lt_lower:
+            quota.earned_taken += days
+        quota.save()
+
+        record = FacultyLeaveRecord.objects.create(
+            teacher=teacher,
+            leave_type=leave_type,
+            start_date=start_date,
+            end_date=end_date,
+            days=days,
+            reason=reason,
+            approved_by='Pending Dean / Admin Review',
+            status='Pending'
+        )
+
+        try:
+            AuditLog.objects.create(
+                user=teacher.get_full_name() or teacher.username,
+                action='Faculty Leave Applied',
+                category='Faculty HR',
+                target=f"{leave_type} ({days} day(s): {start_date} to {end_date})",
+                timestamp=datetime.now().strftime('%I:%M %p'),
+                status='Success'
+            )
+        except Exception:
+            pass
+
+        return Response({'success': True, 'id': record.id, 'days': days, 'status': record.status}, status=status.HTTP_201_CREATED)
+
+    def delete(self, request):
+        record_id = request.query_params.get('id') or request.data.get('id')
+        if not record_id:
+            return Response({'error': 'Leave record id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        rec = FacultyLeaveRecord.objects.filter(id=record_id).first()
+        if not rec:
+            return Response({'error': 'Leave record not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        quota, _ = FacultyLeaveQuota.objects.get_or_create(teacher=rec.teacher)
+        lt_lower = (rec.leave_type or '').lower()
+        if 'casual' in lt_lower:
+            quota.casual_taken = max(0, quota.casual_taken - rec.days)
+        elif 'medical' in lt_lower:
+            quota.medical_taken = max(0, quota.medical_taken - rec.days)
+        elif 'academic' in lt_lower or 'duty' in lt_lower:
+            quota.academic_duty_taken = max(0, quota.academic_duty_taken - rec.days)
+        elif 'earned' in lt_lower:
+            quota.earned_taken = max(0, quota.earned_taken - rec.days)
+        quota.save()
+        rec.delete()
+        return Response({'success': True, 'message': 'Leave application cancelled.'}, status=status.HTTP_200_OK)
+
+
+class EvaluateExamSubmissionView(APIView):
+    """
+    GET / POST /api/auth/evaluate-submission/
+    Teacher Evaluation Center endpoint to inspect student exam submissions (MCQ & Descriptive)
+    and manually grade/override question-level marks & feedback.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        qs = StudentExamResult.objects.all().order_by('-submitted_at')
+        course_code = request.query_params.get('course_code')
+        batch = request.query_params.get('batch')
+        pending_only = request.query_params.get('pending_only')
+
+        if course_code and course_code != 'All':
+            qs = qs.filter(course_code__iexact=course_code)
+        if batch and batch != 'All':
+            qs = qs.filter(batch__icontains=batch)
+        if pending_only == 'true':
+            qs = qs.filter(models.Q(is_published=False) | models.Q(grade__iexact='Pending'))
+
+        submissions = []
+        for r in qs[:200]:
+            parsed_breakdown = {}
+            if r.breakdown:
+                try:
+                    parsed_breakdown = json.loads(r.breakdown)
+                except Exception:
+                    parsed_breakdown = {}
+
+            submissions.append({
+                'id': r.id,
+                'student_uid': r.student_uid,
+                'student_name': r.student_name,
+                'batch': r.batch,
+                'semester': r.semester,
+                'course_code': r.course_code,
+                'course_title': r.course_title,
+                'exam_name': r.exam_name,
+                'obtained_marks': r.obtained_marks,
+                'max_marks': r.max_marks,
+                'percentage': r.percentage,
+                'grade': r.grade,
+                'gpa': r.gpa,
+                'is_published': r.is_published,
+                'needs_manual_grading': bool(parsed_breakdown.get('needs_manual_grading', False)) or r.grade == 'Pending',
+                'generation_type': parsed_breakdown.get('generation_type', 'mcq'),
+                'assigned_set_name': parsed_breakdown.get('assigned_set_name', 'SET: A'),
+                'time_spent': parsed_breakdown.get('time_spent', ''),
+                'overall_feedback': parsed_breakdown.get('overall_feedback', ''),
+                'questions': parsed_breakdown.get('questions', []),
+                'submitted_at': r.submitted_at.strftime('%Y-%m-%d %I:%M %p') if r.submitted_at else '',
+                'published_at': r.published_at.strftime('%Y-%m-%d %I:%M %p') if r.published_at else ''
+            })
+
+        return Response({'count': len(submissions), 'submissions': submissions}, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        from django.utils import timezone
+        result_id = request.data.get('result_id')
+        question_scores = request.data.get('question_scores', {})
+        overall_feedback = str(request.data.get('overall_feedback') or '').strip()
+        publish = bool(request.data.get('publish', True))
+        evaluator = str(request.data.get('evaluator') or 'Course Instructor').strip()
+
+        if not result_id:
+            return Response({'error': 'result_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        exam_res = StudentExamResult.objects.filter(id=result_id).first()
+        if not exam_res:
+            return Response({'error': 'Submission record not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            breakdown = json.loads(exam_res.breakdown) if exam_res.breakdown else {}
+        except Exception:
+            breakdown = {}
+
+        questions = breakdown.get('questions', [])
+        total_obtained = 0.0
+        for q in questions:
+            q_id = str(q.get('id', ''))
+            if q_id in question_scores:
+                score_entry = question_scores[q_id]
+                try:
+                    awarded = float(score_entry.get('awarded_marks', q.get('awarded_marks', 0)))
+                except (ValueError, TypeError):
+                    awarded = float(q.get('awarded_marks', 0))
+                max_q = float(q.get('marks', 10))
+                awarded = max(0.0, min(awarded, max_q))
+                q['awarded_marks'] = awarded
+                if 'feedback' in score_entry:
+                    q['teacher_feedback'] = str(score_entry['feedback'])
+                q['is_correct'] = awarded >= (max_q * 0.5)
+                q['needs_manual_grading'] = False
+            total_obtained += float(q.get('awarded_marks', 0))
+
+        if not questions and request.data.get('obtained_marks') is not None:
+            total_obtained = float(request.data.get('obtained_marks'))
+
+        full_marks = float(exam_res.max_marks or 100.0)
+        percentage = round((total_obtained / full_marks) * 100, 2) if full_marks > 0 else 0.0
+
+        rules = GradingScaleRule.objects.all().order_by('-min_marks')
+        assigned_grade = None
+        assigned_gpa = None
+        for r in rules:
+            if percentage >= r.min_marks:
+                assigned_grade = r.grade
+                assigned_gpa = r.gpa
+                break
+        if assigned_grade is None:
+            if percentage >= 80: assigned_grade, assigned_gpa = 'A+', 4.00
+            elif percentage >= 75: assigned_grade, assigned_gpa = 'A', 3.75
+            elif percentage >= 70: assigned_grade, assigned_gpa = 'A-', 3.50
+            elif percentage >= 65: assigned_grade, assigned_gpa = 'B+', 3.25
+            elif percentage >= 60: assigned_grade, assigned_gpa = 'B', 3.00
+            elif percentage >= 55: assigned_grade, assigned_gpa = 'B-', 2.75
+            elif percentage >= 50: assigned_grade, assigned_gpa = 'C+', 2.50
+            elif percentage >= 40: assigned_grade, assigned_gpa = 'D', 2.00
+            else: assigned_grade, assigned_gpa = 'F', 0.00
+
+        breakdown['questions'] = questions
+        breakdown['needs_manual_grading'] = False
+        breakdown['overall_feedback'] = overall_feedback
+        breakdown['evaluated_by'] = evaluator
+
+        exam_res.obtained_marks = round(total_obtained, 2)
+        exam_res.percentage = percentage
+        exam_res.grade = assigned_grade
+        exam_res.gpa = assigned_gpa
+        exam_res.breakdown = json.dumps(breakdown)
+        exam_res.is_published = publish
+        if publish:
+            exam_res.published_at = timezone.now()
+        exam_res.save()
+
+        try:
+            AuditLog.objects.create(
+                user=evaluator,
+                action='Exam Submission Evaluated',
+                category='Evaluation Center',
+                target=f"{exam_res.student_name} ({exam_res.course_code}): {exam_res.obtained_marks}/{full_marks} ({assigned_grade})",
+                timestamp=datetime.now().strftime('%I:%M %p'),
+                status='Success'
+            )
+        except Exception:
+            pass
+
+        return Response({
+            'success': True,
+            'id': exam_res.id,
+            'obtained_marks': exam_res.obtained_marks,
+            'percentage': exam_res.percentage,
+            'grade': exam_res.grade,
+            'gpa': exam_res.gpa,
+            'is_published': exam_res.is_published
+        }, status=status.HTTP_200_OK)

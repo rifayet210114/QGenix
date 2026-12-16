@@ -159,22 +159,22 @@ export default function AnimatedBackground() {
           frequency: 0.003,       // How "wide" each sine period is
           phase: 0,               // Starting phase offset
           speed: 0.004,           // Phase increment per frame (scrolls right)
-          // Light mode: near-transparent sky blue; Dark mode: faint purple glow
-          color: (isLight) => (isLight ? 'rgba(180, 215, 255, 0.08)' : 'rgba(139, 92, 246, 0.04)'),
+          // Light mode: ultra-soft Sage / Ivory waves; Dark mode: subtle matte sage waves
+          color: (isLight) => (isLight ? 'rgba(167, 186, 158, 0.08)' : 'rgba(110, 159, 139, 0.025)'),
         },
         {
           amplitude: 18,
           frequency: 0.005,
           phase: Math.PI / 3,     // Offset so waves don't align
           speed: -0.006,          // Scrolls in the opposite direction
-          color: (isLight) => (isLight ? 'rgba(255, 255, 255, 0.06)' : 'rgba(99, 102, 241, 0.03)'),
+          color: (isLight) => (isLight ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.015)'),
         },
         {
           amplitude: 10,
           frequency: 0.007,
           phase: Math.PI / 1.5,
           speed: 0.003,
-          color: (isLight) => (isLight ? 'rgba(200, 230, 255, 0.05)' : 'rgba(6, 182, 212, 0.02)'),
+          color: (isLight) => (isLight ? 'rgba(36, 70, 46, 0.04)' : 'rgba(143, 184, 167, 0.015)'),
         },
       ];
     };
@@ -229,9 +229,9 @@ export default function AnimatedBackground() {
       const lineAlphaMultiplier = isLightMode ? 0.18 : 0.12;
 
       // Primary RGB color string used for both lines AND node fills.
-      // Light mode: sky-blue (150, 200, 240) for an airy feel
-      // Dark mode:  violet  (139, 92, 246)   for the neon aesthetic
-      const primaryColor = isLightMode ? '150, 200, 240' : '139, 92, 246';
+      // Light mode: soft Sage (140, 166, 134) matching MOSS palette
+      // Dark mode:  subtle neutral ash/coral (163, 163, 163) matching Carbon Matte theme
+      const primaryColor = isLightMode ? '140, 166, 134' : '163, 163, 163';
 
       // O(n²) pairwise distance check — acceptable because n ≤ 65
       for (let i = 0; i < nodes.length; i++) {
@@ -294,16 +294,15 @@ export default function AnimatedBackground() {
         ctx.arc(node.x, node.y, node.radius + (isLightMode ? 0.5 : 0), 0, Math.PI * 2);
 
         if (isLightMode) {
-          // Light mode: bright white fill with a soft sky-blue glow halo
-          // Creates the dreamy "bokeh dot" look against the blue sky bg
-          ctx.fillStyle = `rgba(255, 255, 255, ${node.alpha + 0.3})`;
-          ctx.shadowBlur  = 10;
-          ctx.shadowColor = 'rgba(180, 215, 250, 0.6)';
+          // Light mode: subtle warm Ivory/Sage nodes matching MOSS palette
+          ctx.fillStyle = `rgba(167, 186, 158, ${Math.min(node.alpha + 0.15, 0.65)})`;
+          ctx.shadowBlur  = 6;
+          ctx.shadowColor = 'rgba(140, 166, 134, 0.35)';
         } else {
-          // Dark mode: violet fill with a matching neon glow
-          ctx.fillStyle = `rgba(${primaryColor}, ${node.alpha})`;
-          ctx.shadowBlur  = 4;
-          ctx.shadowColor = `rgba(${primaryColor}, 0.5)`;
+          // Dark mode: subtle eye-soothing sage nodes
+          ctx.fillStyle = `rgba(110, 159, 139, ${node.alpha * 0.45})`;
+          ctx.shadowBlur  = 3;
+          ctx.shadowColor = 'rgba(110, 159, 139, 0.25)';
         }
         ctx.fill();
         ctx.shadowBlur = 0; // Reset shadow to prevent bleeding to next draw call
@@ -331,21 +330,16 @@ export default function AnimatedBackground() {
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
 
         if (isLightMode) {
-          // Light mode — Bokeh-style particles:
-          // Alternate between bright white highlights and soft pink/salmon
-          // circles using a deterministic hash of the particle's baseAlpha
-          // to keep the assignment stable across frames.
+          // Light mode — soft Ivory & Sage ambient particles
           const isWhite = Math.sin(p.baseAlpha * 50) > 0;
           if (isWhite) {
-            // White bokeh highlight — strong glow for specular lens effect
-            ctx.fillStyle  = `rgba(255, 255, 255, ${Math.min(p.alpha * 3, 0.9)})`;
-            ctx.shadowBlur  = 18;   // Heavy blur = key to bokeh look
-            ctx.shadowColor = 'rgba(220, 240, 255, 0.7)';
+            ctx.fillStyle  = `rgba(255, 255, 255, ${Math.min(p.alpha * 2.4, 0.75)})`;
+            ctx.shadowBlur  = 10;
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.5)';
           } else {
-            // Pink/salmon bokeh circle — adds warmth to the cool sky palette
-            ctx.fillStyle  = `rgba(255, 180, 195, ${Math.min(p.alpha * 2.5, 0.75)})`;
-            ctx.shadowBlur  = 20;
-            ctx.shadowColor = 'rgba(255, 150, 170, 0.5)';
+            ctx.fillStyle  = `rgba(167, 186, 158, ${Math.min(p.alpha * 1.8, 0.45)})`;
+            ctx.shadowBlur  = 10;
+            ctx.shadowColor = 'rgba(140, 166, 134, 0.3)';
           }
         } else {
           // Dark mode: simple white glowing dots

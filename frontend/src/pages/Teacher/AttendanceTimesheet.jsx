@@ -26,7 +26,9 @@ import {
   Layers, 
   X,
   ShieldCheck,
-  Award
+  Award,
+  CalendarOff,
+  AlertCircle
 } from 'lucide-react';
 
 export default function AttendanceTimesheet() {
@@ -276,13 +278,109 @@ export default function AttendanceTimesheet() {
     }
   };
 
+  // ===========================================================================
+  // SECTION 3: FACULTY LEAVE MANAGEMENT STATE & HANDLERS
+  // ===========================================================================
+  const [leaveQuotas, setLeaveQuotas] = useState([]);
+  const [leaveRecords, setLeaveRecords] = useState([]);
+  const [isLoadingLeave, setIsLoadingLeave] = useState(false);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [isSubmittingLeave, setIsSubmittingLeave] = useState(false);
+  const [leaveForm, setLeaveForm] = useState({
+    leave_type: 'Casual Leave',
+    start_date: new Date().toISOString().split('T')[0],
+    end_date: new Date().toISOString().split('T')[0],
+    reason: ''
+  });
+
+  const loadLeaveData = async () => {
+    setIsLoadingLeave(true);
+    try {
+      const idParam = user?.institutional_id || user?.id || teacherId;
+      const res = await fetch(`${API_BASE}/api/auth/faculty-leave/?teacher_id=${encodeURIComponent(idParam)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setLeaveQuotas(Array.isArray(data.quotas) ? data.quotas : []);
+        setLeaveRecords(Array.isArray(data.records) ? data.records : []);
+      }
+    } catch (err) {
+      console.error('Failed to load leave records:', err);
+    } finally {
+      setIsLoadingLeave(false);
+    }
+  };
+
+  const handleApplyLeave = async (e) => {
+    e.preventDefault();
+    if (!leaveForm.reason.trim()) {
+      triggerToast('⚠️ Please provide a reason for your leave application.');
+      return;
+    }
+    if (leaveForm.end_date < leaveForm.start_date) {
+      triggerToast('⚠️ End date cannot be earlier than start date.');
+      return;
+    }
+    setIsSubmittingLeave(true);
+    try {
+      const idParam = user?.institutional_id || user?.id || teacherId;
+      const res = await fetch(`${API_BASE}/api/auth/faculty-leave/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          teacher_id: idParam,
+          leave_type: leaveForm.leave_type,
+          start_date: leaveForm.start_date,
+          end_date: leaveForm.end_date,
+          reason: leaveForm.reason.trim()
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        triggerToast(`✅ Leave request submitted (${data.days || 1} day(s), status: ${data.status || 'Pending'}).`);
+        setShowLeaveModal(false);
+        setLeaveForm({
+          leave_type: 'Casual Leave',
+          start_date: new Date().toISOString().split('T')[0],
+          end_date: new Date().toISOString().split('T')[0],
+          reason: ''
+        });
+        loadLeaveData();
+      } else {
+        triggerToast(`❌ ${data.error || 'Failed to submit leave request.'}`);
+      }
+    } catch (err) {
+      triggerToast('❌ Network error while submitting leave request.');
+    } finally {
+      setIsSubmittingLeave(false);
+    }
+  };
+
+  const handleCancelLeave = async (recordId) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/faculty-leave/?id=${encodeURIComponent(recordId)}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json();
+      if (res.ok) {
+        triggerToast('🗑️ Leave application cancelled and removed.');
+        loadLeaveData();
+      } else {
+        triggerToast(`❌ ${data.error || 'Failed to cancel leave request.'}`);
+      }
+    } catch (err) {
+      triggerToast('❌ Error cancelling leave request.');
+    }
+  };
+
   // Initial loads & synchronization
   useEffect(() => {
     loadBiometricStatus();
     loadTimesheetData();
+    loadLeaveData();
     const handleSync = () => {
       loadBiometricStatus();
       loadTimesheetData();
+      loadLeaveData();
     };
     window.addEventListener('qgenix_teacher_checkin_updated', handleSync);
     return () => window.removeEventListener('qgenix_teacher_checkin_updated', handleSync);
@@ -477,6 +575,38 @@ export default function AttendanceTimesheet() {
             }}
           >
             {timesheetEntries.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('leave')}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '10px',
+            border: '1px solid',
+            borderColor: activeTab === 'leave' ? 'var(--accent-primary)' : 'var(--border-color)',
+            background: activeTab === 'leave' ? 'rgba(59, 130, 246, 0.14)' : 'var(--bg-card)',
+            color: activeTab === 'leave' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+            fontWeight: 700,
+            fontSize: '0.88rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'all 0.2s'
+          }}
+        >
+          <CalendarOff size={16} />
+          <span>3. Leave Management</span>
+          <span
+            className="badge"
+            style={{
+              fontSize: '0.7rem',
+              background: activeTab === 'leave' ? 'var(--accent-primary)' : 'var(--bg-secondary)',
+              color: activeTab === 'leave' ? '#fff' : 'var(--text-muted)'
+            }}
+          >
+            {leaveRecords.length}
           </span>
         </button>
       </div>
@@ -900,6 +1030,280 @@ export default function AttendanceTimesheet() {
                 >
                   <CheckCircle2 size={15} />
                   <span>{isSubmittingTask ? 'Saving to DB...' : 'Save Description'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =======================================================================
+         TAB 3: FACULTY LEAVE MANAGEMENT & QUOTA TRACKER
+         ======================================================================= */}
+      {activeTab === 'leave' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Quota Summary Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+            {leaveQuotas.length === 0 ? (
+              <Card className="premium-card">
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center', padding: '12px' }}>
+                  {isLoadingLeave ? 'Loading leave quotas...' : 'No leave quota configured yet.'}
+                </div>
+              </Card>
+            ) : leaveQuotas.map((q) => {
+              const pct = q.quota > 0 ? Math.min(100, Math.round((q.taken / q.quota) * 100)) : 0;
+              return (
+                <Card key={q.key || q.name} className="premium-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{q.name}</span>
+                    <span className="badge" style={{ background: `${q.color || '#3b82f6'}22`, color: q.color || '#3b82f6', fontWeight: 700 }}>
+                      {q.remaining} left
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
+                    <span>Taken: <strong>{q.taken}</strong> days</span>
+                    <span>Annual Quota: <strong>{q.quota}</strong> days</span>
+                  </div>
+                  <div style={{ height: '6px', borderRadius: '99px', background: 'var(--bg-secondary)', overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', background: q.color || 'var(--accent-primary)', borderRadius: '99px', transition: 'width 0.3s' }} />
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Leave History & Apply Action */}
+          <Card title="Leave Applications & Approval History" className="premium-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Apply for Casual, Sick, Earned, or Duty leave and track approval status in real time.
+              </div>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={loadLeaveData}
+                  className="btn btn-secondary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', padding: '8px 14px' }}
+                >
+                  <RotateCcw size={14} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowLeaveModal(true)}
+                  className="btn btn-primary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.84rem', padding: '8px 16px' }}
+                >
+                  <Plus size={15} />
+                  <span>Apply for Leave</span>
+                </button>
+              </div>
+            </div>
+
+            {isLoadingLeave ? (
+              <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                Loading leave history from database...
+              </div>
+            ) : leaveRecords.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)', background: 'var(--bg-secondary)', borderRadius: '12px' }}>
+                <CalendarOff size={32} style={{ opacity: 0.4, marginBottom: '10px' }} />
+                <div style={{ fontWeight: 600, fontSize: '0.95rem', marginBottom: '4px' }}>No Leave Applications Found</div>
+                <div style={{ fontSize: '0.8rem' }}>Click "Apply for Leave" when you need to submit an absence request.</div>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="data-table" style={{ width: '100%' }}>
+                  <thead>
+                    <tr>
+                      <th>Leave Type</th>
+                      <th>Date Range</th>
+                      <th>Days</th>
+                      <th>Reason</th>
+                      <th>Approved By</th>
+                      <th>Status</th>
+                      <th style={{ textAlign: 'right' }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leaveRecords.map((rec) => {
+                      const statusLower = (rec.status || 'Pending').toLowerCase();
+                      const badgeCls = statusLower === 'approved'
+                        ? 'badge-success'
+                        : statusLower === 'rejected'
+                          ? 'badge-urgent'
+                          : 'badge-warning';
+                      return (
+                        <tr key={rec.id}>
+                          <td style={{ fontWeight: 700, fontSize: '0.85rem' }}>{rec.leave_type}</td>
+                          <td style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                            {rec.start_date} {rec.end_date && rec.end_date !== rec.start_date ? `→ ${rec.end_date}` : ''}
+                          </td>
+                          <td>
+                            <span className="badge badge-info">{rec.days} {rec.days === 1 ? 'day' : 'days'}</span>
+                          </td>
+                          <td style={{ fontSize: '0.82rem', maxWidth: '280px', color: 'var(--text-secondary)' }}>
+                            {rec.reason}
+                          </td>
+                          <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{rec.approved_by || 'Pending Review'}</td>
+                          <td>
+                            <span className={`badge ${badgeCls}`}>{rec.status || 'Pending'}</span>
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            {statusLower === 'pending' ? (
+                              <button
+                                type="button"
+                                onClick={() => handleCancelLeave(rec.id)}
+                                className="btn btn-secondary"
+                                style={{ padding: '4px 10px', fontSize: '0.75rem', color: '#ef4444', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                title="Cancel pending leave request"
+                              >
+                                <Trash2 size={13} />
+                                <span>Cancel</span>
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Locked</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* =======================================================================
+         APPLY FOR LEAVE MODAL
+         ======================================================================= */}
+      {showLeaveModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0, 0, 0, 0.72)',
+          backdropFilter: 'blur(4px)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px'
+        }}>
+          <div style={{
+            background: 'var(--bg-card)',
+            borderRadius: '16px',
+            border: '1px solid var(--border-color)',
+            width: '100%',
+            maxWidth: '500px',
+            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.6)',
+            overflow: 'hidden'
+          }}>
+            <div style={{
+              padding: '18px 20px',
+              borderBottom: '1px solid var(--border-color)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: 'rgba(255, 255, 255, 0.02)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <CalendarOff size={18} style={{ color: 'var(--accent-primary)' }} />
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>Apply for Faculty Leave</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLeaveModal(false)}
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleApplyLeave} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+                  Leave Type *
+                </label>
+                <select
+                  value={leaveForm.leave_type}
+                  onChange={(e) => setLeaveForm({ ...leaveForm, leave_type: e.target.value })}
+                  className="input-field"
+                  style={{ width: '100%', fontSize: '0.86rem' }}
+                >
+                  {(leaveQuotas.length > 0 ? leaveQuotas.map((q) => q.name) : ['Casual Leave', 'Sick Leave', 'Earned Leave', 'Duty Leave']).map((lt) => (
+                    <option key={lt} value={lt}>{lt}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+                    Start Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={leaveForm.start_date}
+                    onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })}
+                    className="input-field"
+                    style={{ width: '100%', fontSize: '0.86rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+                    End Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={leaveForm.start_date}
+                    value={leaveForm.end_date}
+                    onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })}
+                    className="input-field"
+                    style={{ width: '100%', fontSize: '0.86rem' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+                  Reason / Remarks *
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  placeholder="Provide details for your leave request (e.g., Medical appointment, family emergency, academic conference duty)..."
+                  value={leaveForm.reason}
+                  onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
+                  className="input-field"
+                  style={{ width: '100%', fontSize: '0.86rem', resize: 'vertical' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: 'var(--text-muted)', background: 'var(--bg-secondary)', padding: '10px 12px', borderRadius: '8px' }}>
+                <AlertCircle size={15} style={{ flexShrink: 0, color: 'var(--accent-primary)' }} />
+                <span>Pending applications can be cancelled directly before Admin approval.</span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowLeaveModal(false)}
+                  className="btn btn-secondary"
+                  style={{ padding: '8px 16px', fontSize: '0.84rem' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingLeave}
+                  className="btn btn-primary"
+                  style={{ padding: '8px 20px', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <CheckCircle2 size={15} />
+                  <span>{isSubmittingLeave ? 'Submitting...' : 'Submit Application'}</span>
                 </button>
               </div>
             </form>

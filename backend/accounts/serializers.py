@@ -7,7 +7,7 @@
 from django.db import models
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from .models import CustomUser
+from .models import CustomUser, Assignment, AssignmentSubmission
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     """
@@ -417,3 +417,26 @@ class OnlineClassSessionSerializer(serializers.ModelSerializer):
         if isinstance(obj.joined_students, list):
             return len(obj.joined_students)
         return 0
+
+
+class AssignmentSubmissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AssignmentSubmission
+        fields = [
+            'id', 'assignment', 'student', 'student_uid', 'student_name', 'batch',
+            'status', 'obtained_marks', 'feedback', 'file_name', 'file_size',
+            'file_data', 'history', 'submitted_at', 'graded_at', 'created_at'
+        ]
+
+
+class AssignmentSerializer(serializers.ModelSerializer):
+    submissions = AssignmentSubmissionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Assignment
+        fields = [
+            'id', 'title', 'course_code', 'course_name', 'batch', 'semester',
+            'teacher', 'teacher_name', 'due_date', 'priority', 'total_marks',
+            'description', 'instructions', 'attachment_name', 'attachment_size',
+            'attachment_data', 'created_at', 'updated_at', 'submissions'
+        ]

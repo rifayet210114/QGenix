@@ -7,15 +7,17 @@ import {
 import { API_BASE } from '../../config';
 import { useAuth } from '../../contexts/AuthContext';
 import { useProfile } from '../../contexts/ProfileContext';
+import { useAdminData } from '../../contexts/AdminDataContext';
 import JitsiClassroom from '../../components/JitsiClassroom';
 
 export default function TeacherOnlineClass() {
   const { user } = useAuth();
   const { profile } = useProfile();
+  const { allocations = [] } = useAdminData() || {};
 
-  const teacherName = profile?.fullName || (user?.first_name 
-    ? `${user?.first_name || ''} ${user?.last_name || ''}`.trim() 
-    : user?.username || 'Teacher');
+  const teacherName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || profile?.fullName || user?.username || 'Teacher');
 
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -45,9 +47,9 @@ export default function TeacherOnlineClass() {
     '5th Semester', '6th Semester', '7th Semester', '8th Semester'
   ];
 
-  const sectionsList = ['All', 'A', 'B', 'C'];
+  const sectionsList = ['All', 'A', 'B', 'C', 'D'];
 
-  // Fetch courses and batches from database
+  // Fetch courses and batches from database (prefer teacher's allocated courses when available)
   useEffect(() => {
     const fetchOptions = async () => {
       try {
@@ -56,8 +58,23 @@ export default function TeacherOnlineClass() {
           fetch(`${API_BASE}/api/auth/batches/`).then(r => r.json()).catch(() => [])
         ]);
 
-        const loadedCourses = Array.isArray(cRes) ? cRes : cRes?.results || [];
+        const allCourses = Array.isArray(cRes) ? cRes : cRes?.results || [];
         const loadedBatches = Array.isArray(bRes) ? bRes : bRes?.results || [];
+
+        const cleanT = teacherName.toLowerCase().replace(/^(dr\.|mr\.|mrs\.|ms\.|prof\.|engr\.)\s*/i, '').trim();
+        const myAllocCodes = new Set(
+          (allocations || [])
+            .filter(a => {
+              const at = (a.teacher || '').toLowerCase();
+              return cleanT && (at.includes(cleanT) || cleanT.includes(at));
+            })
+            .map(a => (a.courseCode || a.course_code || '').toUpperCase())
+            .filter(Boolean)
+        );
+        const teacherCourses = myAllocCodes.size > 0
+          ? allCourses.filter(c => myAllocCodes.has((c.code || c.course_code || '').toUpperCase()))
+          : allCourses;
+        const loadedCourses = teacherCourses.length > 0 ? teacherCourses : allCourses;
 
         setCourses(loadedCourses);
         setBatches(loadedBatches);
@@ -80,16 +97,21 @@ export default function TeacherOnlineClass() {
       }
     };
     fetchOptions();
-  }, []);
+  }, [allocations, teacherName]);
 
-  // Fetch online class sessions
+  // Fetch online class sessions for this teacher
   const fetchSessions = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE}/api/auth/online-classes/`);
-      const data = await res.json();
-      const list = Array.isArray(data) ? data : data?.results || [];
-      setSessions(list);
+      const url = teacherName && teacherName !== 'Teacher'
+        ? `${API_BASE}/api/auth/online-classes/?teacher=${encodeURIComponent(teacherName)}`
+        : `${API_BASE}/api/auth/online-classes/`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data?.results || [];
+        setSessions(list);
+      }
     } catch (err) {
       console.warn('Error fetching sessions:', err);
     } finally {
@@ -157,6 +179,10 @@ export default function TeacherOnlineClass() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || errData.error || `Server error (${res.status})`);
+      }
       const newSession = await res.json();
 
       // Broadcast event so any active student tabs immediately receive notification toast
@@ -226,19 +252,19 @@ export default function TeacherOnlineClass() {
   const isGoogleMeet = (link) => (link || '').includes('meet.google.com');
 
   return (
-    <div style={{ padding: '24px 32px', minHeight: '100%', color: '#f3f4f6' }}>
+    <div className="page-pad-responsive" style={{ minHeight: '100%', color: 'var(--text-primary)' }}>
       {/* Header Section */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '28px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <div style={{ padding: '8px', borderRadius: '12px', background: 'rgba(139, 92, 246, 0.15)', color: '#c084fc', border: '1px solid rgba(139, 92, 246, 0.3)' }}>
+            <div style={{ padding: '8px', borderRadius: '12px', background: 'rgba(139, 92, 246, 0.15)', color: 'var(--accent-primary)', border: '1px solid var(--border-color-light)' }}>
               <Video size={24} />
             </div>
-            <h1 style={{ fontSize: '1.85rem', fontWeight: '800', letterSpacing: '-0.02em', margin: 0, color: '#ffffff' }}>
+            <h1 style={{ fontSize: '1.85rem', fontWeight: '800', letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
               Online Live Classroom
             </h1>
           </div>
-          <p style={{ margin: 0, color: '#9ca3af', fontSize: '0.95rem', maxWidth: '680px' }}>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: '680px' }}>
             Conduct real-time interactive lectures for your specific batch, semester, and section. Automatic high-priority notifications are dispatched to enrolled students immediately.
           </p>
         </div>
@@ -246,16 +272,13 @@ export default function TeacherOnlineClass() {
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             onClick={() => fetchSessions()}
-            className="navbar-btn-hover"
+            className="btn btn-secondary"
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
               padding: '10px 16px',
               borderRadius: '10px',
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              color: '#d1d5db',
               fontWeight: '600',
               cursor: 'pointer'
             }}
@@ -265,19 +288,16 @@ export default function TeacherOnlineClass() {
 
           <button
             onClick={() => setShowModal(true)}
+            className="btn btn-primary"
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
               padding: '10px 20px',
               borderRadius: '10px',
-              background: 'linear-gradient(135deg, #8b5cf6, #6366f1)',
-              border: 'none',
-              color: '#ffffff',
               fontWeight: '700',
               fontSize: '0.95rem',
-              cursor: 'pointer',
-              boxShadow: '0 8px 20px -4px rgba(139, 92, 246, 0.5)'
+              cursor: 'pointer'
             }}
           >
             <Plus size={18} /> Start New Online Class
@@ -287,38 +307,38 @@ export default function TeacherOnlineClass() {
 
       {/* KPI Stats Overview */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '28px' }}>
-        <div style={{ padding: '20px', borderRadius: '16px', background: 'rgba(17, 24, 39, 0.7)', border: '1px solid rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(10px)' }}>
+        <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: '#9ca3af', fontWeight: '600' }}>Active Live Sessions</span>
-            <span style={{ padding: '4px 8px', borderRadius: '20px', background: liveCount > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(156, 163, 175, 0.1)', color: liveCount > 0 ? '#f87171' : '#9ca3af', fontSize: '0.75rem', fontWeight: '700' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>Active Live Sessions</span>
+            <span style={{ padding: '4px 8px', borderRadius: '20px', background: liveCount > 0 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(156, 163, 175, 0.15)', color: liveCount > 0 ? '#ef4444' : 'var(--text-muted)', fontSize: '0.75rem', fontWeight: '700' }}>
               {liveCount > 0 ? '● LIVE' : 'IDLE'}
             </span>
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: '800', color: liveCount > 0 ? '#f87171' : '#ffffff' }}>{liveCount}</div>
+          <div style={{ fontSize: '2rem', fontWeight: '800', color: liveCount > 0 ? '#ef4444' : 'var(--text-primary)' }}>{liveCount}</div>
         </div>
 
-        <div style={{ padding: '20px', borderRadius: '16px', background: 'rgba(17, 24, 39, 0.7)', border: '1px solid rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(10px)' }}>
+        <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: '#9ca3af', fontWeight: '600' }}>Completed Classes</span>
-            <CheckCircle2 size={18} style={{ color: '#34d399' }} />
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>Completed Classes</span>
+            <CheckCircle2 size={18} style={{ color: 'var(--accent-success)' }} />
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: '800', color: '#ffffff' }}>{totalConducted}</div>
+          <div style={{ fontSize: '2rem', fontWeight: '800', color: 'var(--text-primary)' }}>{totalConducted}</div>
         </div>
 
-        <div style={{ padding: '20px', borderRadius: '16px', background: 'rgba(17, 24, 39, 0.7)', border: '1px solid rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(10px)' }}>
+        <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: '#9ca3af', fontWeight: '600' }}>Student Attendances</span>
-            <Users size={18} style={{ color: '#60a5fa' }} />
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>Student Attendances</span>
+            <Users size={18} style={{ color: 'var(--accent-secondary)' }} />
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: '800', color: '#ffffff' }}>{totalAttendees}</div>
+          <div style={{ fontSize: '2rem', fontWeight: '800', color: 'var(--text-primary)' }}>{totalAttendees}</div>
         </div>
 
-        <div style={{ padding: '20px', borderRadius: '16px', background: 'rgba(17, 24, 39, 0.7)', border: '1px solid rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(10px)' }}>
+        <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: '#9ca3af', fontWeight: '600' }}>Hosting Instructor</span>
-            <Sparkles size={18} style={{ color: '#c084fc' }} />
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: '600' }}>Hosting Instructor</span>
+            <Sparkles size={18} style={{ color: 'var(--accent-primary)' }} />
           </div>
-          <div style={{ fontSize: '1.15rem', fontWeight: '700', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {teacherName}
           </div>
         </div>
@@ -376,7 +396,7 @@ export default function TeacherOnlineClass() {
 
           {/* Conditional Stage: Google Meet / External vs Built-in */}
           {isGoogleMeet(activeSession.meeting_link) ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '20px' }}>
+            <div className="online-live-grid">
               {/* Google Meet Command Center Card */}
               <div
                 style={{
@@ -513,7 +533,7 @@ export default function TeacherOnlineClass() {
             </div>
           ) : (
             /* Built-in WebRTC Classroom stage with dedicated window popout option */
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '20px' }}>
+            <div className="online-live-grid-sm">
               <JitsiClassroom
                 roomName={activeSession.room_id}
                 meetingLink={activeSession.meeting_link}
@@ -594,18 +614,16 @@ export default function TeacherOnlineClass() {
 
       {/* Sessions History & Directory */}
       <div
+        className="glass-panel"
         style={{
           borderRadius: '16px',
-          background: 'rgba(17, 24, 39, 0.7)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          backdropFilter: 'blur(10px)',
           overflow: 'hidden'
         }}
       >
-        <div style={{ padding: '20px 24px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '700', color: '#ffffff' }}>Class Sessions Log</h3>
-            <p style={{ margin: '4px 0 0 0', color: '#9ca3af', fontSize: '0.85rem' }}>
+            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '700', color: 'var(--text-primary)' }}>Class Sessions Log</h3>
+            <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
               Real-time records of all live and previous online lectures conducted via QGenix
             </p>
           </div>

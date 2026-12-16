@@ -16,7 +16,10 @@
 // ============================================================================
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { 
   Clock, BookOpen, Calendar, Award, CheckCircle, FileText, 
   Download, Printer, Users, Bell, ChevronRight, HelpCircle, 
@@ -25,6 +28,7 @@ import {
 } from 'lucide-react';
 import Card from '../../components/Card';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAdminData } from '../../contexts/AdminDataContext';
 import { API_BASE } from '../../config';
 
 // ----------------------------------------------------------------------------
@@ -204,6 +208,8 @@ const dailySchedule = [
 ];
 
 export default function TeacherRoutine() {
+  const navigate = useNavigate();
+  const { courses = [], allocations = [] } = useAdminData() || {};
   const [isLightMode, setIsLightMode] = useState(document.body.classList.contains('light-mode'));
   
   useEffect(() => {
@@ -261,31 +267,50 @@ export default function TeacherRoutine() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
 
-  // Countdown timer for next class: CSE-302 DBMS at 3:00 PM
-  const [countdownSeconds, setCountdownSeconds] = useState(8075);
+  const [nowTick, setNowTick] = useState(() => new Date());
   useEffect(() => {
     const interval = setInterval(() => {
-      setCountdownSeconds(prev => (prev > 0 ? prev - 1 : 8075));
+      setNowTick(new Date());
     }, 1000);
     return () => clearInterval(interval);
   }, []);
+
+  const parseTimeToMinutes = (t) => {
+    if (!t) return null;
+    const match = String(t).trim().match(/(\d+):(\d+)\s*(AM|PM)?/i);
+    if (!match) return null;
+    let h = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const ampm = match[3]?.toUpperCase();
+    if (ampm === 'PM' && h < 12) h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    return h * 60 + m;
+  };
 
   const isMySlot = (slot) => {
     if (!slot || !slot.teacher) return false;
     const t = slot.teacher.toLowerCase().trim();
     const cleanT = t.replace(/^(dr\.|mr\.|mrs\.|ms\.|prof\.|engr\.)\s*/i, '').trim();
-    return t.includes(cleanTeacherName) || cleanTeacherName.includes(cleanT) || t === currentTeacherName;
+    return (
+      (cleanTeacherName && (t.includes(cleanTeacherName) || cleanTeacherName.includes(cleanT))) ||
+      t === currentTeacherName
+    );
   };
 
   const effectiveTimetableGrid = useMemo(() => {
     if (!liveRoutines || liveRoutines.length === 0) return teacherTimetableGrid;
 
-    const slots = [
-      { id: 1, name: 'Slot 1', time: '09:00 AM - 10:30 AM' },
-      { id: 2, name: 'Slot 2', time: '10:45 AM - 12:15 PM' },
-      { id: 3, name: 'Slot 3', time: '01:00 PM - 02:30 PM' },
-      { id: 4, name: 'Slot 4', time: '02:45 PM - 04:15 PM' }
-    ];
+    // Extract all unique time slots dynamically from DB routines and sort chronologically
+    const uniqueTimes = Array.from(new Set(liveRoutines.map(r => (r.time || '').trim()).filter(Boolean)));
+    uniqueTimes.sort((a, b) => {
+      const aMin = parseTimeToMinutes(a.split('-')[0]) ?? 9999;
+      const bMin = parseTimeToMinutes(b.split('-')[0]) ?? 9999;
+      return aMin - bMin;
+    });
+
+    const slots = uniqueTimes.length > 0
+      ? uniqueTimes.map((t, idx) => ({ id: idx + 1, name: `Slot ${idx + 1}`, time: t }))
+      : teacherTimetableGrid.slots;
 
     const daysList = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const days = {};
@@ -293,25 +318,25 @@ export default function TeacherRoutine() {
     daysList.forEach(day => {
       days[day] = slots.map(slot => {
         const mySlotMatch = liveRoutines.find(r => 
-          r.day.toLowerCase() === day.toLowerCase() && 
-          (r.time === slot.time || r.time?.includes(slot.time.split(' - ')[0])) &&
+          (r.day || '').toLowerCase() === day.toLowerCase() && 
+          ((r.time || '').trim() === slot.time || (r.time || '').includes(slot.time.split(' - ')[0])) &&
           isMySlot(r)
         );
         const matched = mySlotMatch || liveRoutines.find(r => 
-          r.day.toLowerCase() === day.toLowerCase() && 
-          (r.time === slot.time || r.time?.includes(slot.time.split(' - ')[0]))
+          (r.day || '').toLowerCase() === day.toLowerCase() && 
+          ((r.time || '').trim() === slot.time || (r.time || '').includes(slot.time.split(' - ')[0]))
         );
 
         if (matched) {
           const courseParts = (matched.course || '').split(':');
           const code = courseParts[0]?.trim() || 'CLASS';
-          const title = courseParts[1]?.trim() || matched.course;
+          const title = courseParts.slice(1).join(':').trim() || matched.course;
           const isTaught = isMySlot(matched);
 
           return {
             code,
             title,
-            type: code.toLowerCase().includes('lab') ? 'Lab' : 'Lecture',
+            type: (matched.course || '').toLowerCase().includes('lab') ? 'Lab' : 'Lecture',
             room: matched.room || 'Room TBA',
             batch: matched.batch || 'General Batch',
             isTaughtByMe: isTaught,
@@ -334,48 +359,91 @@ export default function TeacherRoutine() {
     return { slots, days };
   }, [liveRoutines, currentTeacherName]);
 
-  const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+  const todayName = nowTick.toLocaleDateString('en-US', { weekday: 'long' });
   const effectiveDailySchedule = useMemo(() => {
     if (!liveRoutines || liveRoutines.length === 0) return [];
 
-    const todaySlots = liveRoutines.filter(r => r.day.toLowerCase() === todayName.toLowerCase() && isMySlot(r));
-    if (todaySlots.length === 0) {
-      const anyToday = liveRoutines.filter(r => r.day.toLowerCase() === todayName.toLowerCase());
-      if (anyToday.length > 0 && !showTaughtOnly) {
-        return anyToday.map(r => {
-          const parts = (r.course || '').split(':');
-          return {
-            code: parts[0]?.trim() || 'CLASS',
-            subject: parts[1]?.trim() || r.course,
-            batch: r.batch,
-            room: r.room,
-            startTime: (r.time || '').split(' - ')[0] || '09:00 AM',
-            endTime: (r.time || '').split(' - ')[1] || '10:30 AM',
-            duration: '1.5 Hours',
-            status: 'Scheduled',
-            isTaughtByMe: false
-          };
-        });
-      }
-      return [];
-    }
+    const todaySlots = liveRoutines.filter(r => (r.day || '').toLowerCase() === todayName.toLowerCase() && isMySlot(r));
+    const listToMap = todaySlots.length > 0
+      ? todaySlots
+      : (!showTaughtOnly ? liveRoutines.filter(r => (r.day || '').toLowerCase() === todayName.toLowerCase()) : []);
 
-    return todaySlots.map((r, idx) => {
-      const parts = (r.course || '').split(':');
-      return {
-        code: parts[0]?.trim() || 'CLASS',
-        subject: parts[1]?.trim() || r.course,
-        batch: r.batch,
-        room: r.room,
-        startTime: (r.time || '').split(' - ')[0] || '09:00 AM',
-        endTime: (r.time || '').split(' - ')[1] || '10:30 AM',
-        duration: '1.5 Hours',
-        status: idx === 0 ? 'Ongoing' : 'Upcoming',
-        isCurrent: idx === 0,
-        isTaughtByMe: true
-      };
+    const currentMins = nowTick.getHours() * 60 + nowTick.getMinutes();
+
+    return listToMap
+      .map(r => {
+        const parts = (r.course || '').split(':');
+        const startStr = (r.time || '').split('-')[0]?.trim() || '09:00 AM';
+        const endStr = (r.time || '').split('-')[1]?.trim() || '10:30 AM';
+        const sMin = parseTimeToMinutes(startStr);
+        const eMin = parseTimeToMinutes(endStr);
+
+        let computedStatus = 'Upcoming';
+        let isCurrent = false;
+        if (sMin !== null && eMin !== null) {
+          if (currentMins >= sMin && currentMins <= eMin) {
+            computedStatus = 'Ongoing';
+            isCurrent = true;
+          } else if (currentMins > eMin) {
+            computedStatus = 'Completed';
+          }
+        }
+
+        return {
+          code: parts[0]?.trim() || 'CLASS',
+          subject: parts.slice(1).join(':').trim() || r.course,
+          batch: r.batch || 'All Batches',
+          room: r.room || 'Room TBA',
+          startTime: startStr,
+          endTime: endStr,
+          startMin: sMin,
+          duration: sMin !== null && eMin !== null ? `${((eMin - sMin) / 60).toFixed(1)} Hours` : '1.5 Hours',
+          status: computedStatus,
+          isCurrent,
+          isTaughtByMe: isMySlot(r)
+        };
+      })
+      .sort((a, b) => (a.startMin ?? 9999) - (b.startMin ?? 9999));
+  }, [liveRoutines, todayName, currentTeacherName, showTaughtOnly, nowTick]);
+
+  // Real-time Next Session Countdown & Weekly Summary Stats
+  const nextSessionInfo = useMemo(() => {
+    const nowSecs = nowTick.getHours() * 3600 + nowTick.getMinutes() * 60 + nowTick.getSeconds();
+    const ongoing = effectiveDailySchedule.find(s => s.isCurrent);
+    const upcoming = effectiveDailySchedule.find(s => s.status === 'Upcoming' && s.startMin !== null);
+    const remainingSeconds = upcoming ? Math.max(0, upcoming.startMin * 60 - nowSecs) : 0;
+    return { ongoing, upcoming, remainingSeconds };
+  }, [effectiveDailySchedule, nowTick]);
+
+  const weeklySummary = useMemo(() => {
+    const mySlots = (liveRoutines || []).filter(isMySlot);
+    if (mySlots.length === 0) {
+      return { totalHours: 0, courseCount: 0, roomCount: 0, primaryRooms: 'No assigned rooms' };
+    }
+    let mins = 0;
+    const courseSet = new Set();
+    const roomSet = new Set();
+    mySlots.forEach(s => {
+      const code = (s.course || '').split(':')[0]?.trim();
+      if (code) courseSet.add(code);
+      if (s.room) roomSet.add(s.room);
+      const parts = (s.time || '').split('-');
+      const sMin = parseTimeToMinutes(parts[0]);
+      const eMin = parseTimeToMinutes(parts[1]);
+      if (sMin !== null && eMin !== null && eMin > sMin) {
+        mins += (eMin - sMin);
+      } else {
+        mins += 90;
+      }
     });
-  }, [liveRoutines, todayName, currentTeacherName, showTaughtOnly]);
+    const roomsArr = Array.from(roomSet);
+    return {
+      totalHours: Math.round(mins / 60),
+      courseCount: courseSet.size,
+      roomCount: roomsArr.length,
+      primaryRooms: roomsArr.slice(0, 2).join(' & ') || 'TBA'
+    };
+  }, [liveRoutines, currentTeacherName]);
 
   const formatCountdown = (totalSeconds) => {
     const hrs = Math.floor(totalSeconds / 3600);
@@ -391,60 +459,111 @@ export default function TeacherRoutine() {
 
   const triggerDownloadPDF = () => {
     setIsDownloading(true);
-    setDownloadProgress(15);
-    const interval = setInterval(() => {
-      setDownloadProgress(prev => {
-        if (prev >= 90) {
-          clearInterval(interval);
-          return 90;
-        }
-        return prev + 25;
-      });
-    }, 200);
+    setDownloadProgress(35);
+    try {
+      const doc = new jsPDF('landscape', 'pt', 'a4');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text('QGENIX UNIVERSITY — WEEKLY CLASS ROUTINE', 40, 40);
 
-    setTimeout(() => {
-      clearInterval(interval);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      const displayInstructor = user?.first_name
+        ? `${user.first_name} ${user.last_name || ''}`.trim()
+        : (user?.name || user?.username || 'Faculty');
+      doc.text(`Instructor: ${displayInstructor}  |  Generated: ${new Date().toLocaleDateString()}`, 40, 58);
+
+      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+      const body = effectiveTimetableGrid.slots.map((slot, sIdx) => {
+        const row = [`${slot.name}\n${slot.time}`];
+        days.forEach(day => {
+          const item = effectiveTimetableGrid.days[day]?.[sIdx];
+          if (item && item.code && (!showTaughtOnly || item.isTaughtByMe)) {
+            row.push(`${item.code}: ${item.title}\n${item.batch} | ${item.room}`);
+          } else {
+            row.push('-');
+          }
+        });
+        return row;
+      });
+
+      autoTable(doc, {
+        startY: 75,
+        head: [['Slot Time', ...days]],
+        body,
+        styles: { fontSize: 8.5, cellPadding: 6 },
+        headStyles: { fillColor: [99, 102, 241] }
+      });
+
+      doc.save(`Teacher_Weekly_Routine_${displayInstructor.replace(/\s+/g, '_')}.pdf`);
       setDownloadProgress(100);
+      triggerToast('Successfully compiled & downloaded Weekly Routine PDF!');
+    } catch (err) {
+      console.error('Routine PDF download failed:', err);
+      triggerToast('Failed to generate routine PDF.');
+    } finally {
       setTimeout(() => {
         setIsDownloading(false);
-        triggerToast('Successfully compiled & downloaded Weekly Routine PDF!');
+        setDownloadProgress(0);
       }, 300);
-    }, 1200);
+    }
   };
 
   const handlePrint = () => {
     window.print();
   };
 
-  // Open class details modal/drawer
+  // Open class details modal/drawer (supports DB courses as well as map presets)
   const openClassDetails = (slotItem) => {
-    if (slotItem.code && coursesDetailMap[slotItem.code]) {
-      setSelectedClass({
-        ...coursesDetailMap[slotItem.code],
-        code: slotItem.code,
-        type: slotItem.type,
-        room: slotItem.room || coursesDetailMap[slotItem.code].room
-      });
-    } else if (slotItem.type === 'Office') {
+    if (slotItem.type === 'Office' && !slotItem.code) {
       setSelectedClass({
         name: 'Academic Advising & Office Hours',
         code: 'Office',
         type: 'Office Hours',
-        room: 'Office B408',
+        room: slotItem.room || 'Faculty Room',
         batch: 'Open to all students',
         credits: 0,
         students: 'Varies',
         syllabusProgress: 100,
         syllabus: [
-          'Consultations on dynamic programming algorithms',
-          'DBMS Normalization support sessions',
-          'Term project review & advisory'
+          'Course consultations and academic advising',
+          'Assignment & lab review support sessions'
         ],
         materials: []
       });
-    } else {
-      triggerToast('Detailed syllabus info not configured for this department block.');
+      return;
     }
+
+    if (slotItem.code && coursesDetailMap[slotItem.code]) {
+      setSelectedClass({
+        ...coursesDetailMap[slotItem.code],
+        code: slotItem.code,
+        type: slotItem.type,
+        batch: slotItem.batch || coursesDetailMap[slotItem.code].batch,
+        room: slotItem.room || coursesDetailMap[slotItem.code].room
+      });
+      return;
+    }
+
+    const dbCourse = courses.find(c => (c.code || '').toUpperCase() === (slotItem.code || '').toUpperCase());
+    const dbAlloc = allocations.find(a => (a.courseCode || a.course_code || '').toUpperCase() === (slotItem.code || '').toUpperCase());
+
+    setSelectedClass({
+      name: slotItem.title || slotItem.subject || dbCourse?.title || slotItem.code || 'Scheduled Course',
+      code: slotItem.code || 'COURSE',
+      type: slotItem.type || 'Lecture',
+      room: slotItem.room || 'Room TBA',
+      batch: slotItem.batch || dbAlloc?.batch || 'Assigned Cohort',
+      credits: dbCourse?.credits || 3,
+      students: '-',
+      syllabusProgress: 50,
+      syllabus: [
+        `Schedule: ${slotItem.time || `${slotItem.startTime || ''} - ${slotItem.endTime || ''}`}`,
+        `Instructor: ${slotItem.teacher || currentTeacherName}`,
+        `Weekly Pattern: ${dbAlloc?.weeklyDays || 'As per academic calendar'}`
+      ],
+      materials: []
+    });
   };
 
   return (
@@ -775,21 +894,33 @@ export default function TeacherRoutine() {
             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Next Teaching Session Countdown</span>
             <div style={{ padding: '6px 12px', borderRadius: '10px', background: 'rgba(139, 92, 246, 0.1)', color: 'var(--accent-primary)', fontSize: '0.72rem', fontWeight: 'bold' }} className="flex items-center gap-1">
               <Sparkles size={12} />
-              <span>DBMS: Room 405</span>
+              <span>
+                {nextSessionInfo.upcoming
+                  ? `${nextSessionInfo.upcoming.code}: ${nextSessionInfo.upcoming.room}`
+                  : nextSessionInfo.ongoing
+                    ? `${nextSessionInfo.ongoing.code}: ${nextSessionInfo.ongoing.room}`
+                    : `Today (${todayName})`}
+              </span>
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <div style={{ fontSize: '1.9rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)' }} className="text-violet-400">
-                {formatCountdown(countdownSeconds)}
+                {nextSessionInfo.upcoming ? formatCountdown(nextSessionInfo.remainingSeconds) : '00h 00m 00s'}
               </div>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginTop: '4px', fontWeight: 600 }}>
-                Starts at 03:00 PM with Batch 21. Topic: ACID Database Transactions
+                {nextSessionInfo.upcoming
+                  ? `Starts at ${nextSessionInfo.upcoming.startTime} (${nextSessionInfo.upcoming.batch}) • ${nextSessionInfo.upcoming.subject}`
+                  : effectiveDailySchedule.length === 0
+                    ? `No classes scheduled for today (${todayName})`
+                    : 'All scheduled classes for today have started or completed'}
               </span>
             </div>
-            <span style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 700 }}>
-              ✓ Ongoing Session Active (CSE-303 Lab)
-            </span>
+            {nextSessionInfo.ongoing && (
+              <span style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 700 }}>
+                ● Ongoing Now ({nextSessionInfo.ongoing.code} • {nextSessionInfo.ongoing.room})
+              </span>
+            )}
           </div>
         </div>
 
@@ -803,10 +934,10 @@ export default function TeacherRoutine() {
           </div>
           <div>
             <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)' }}>
-              15 Hours
+              {weeklySummary.totalHours} Hours
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginTop: '4px', fontWeight: 600 }}>
-              Spread across 4 active courses
+              Spread across {weeklySummary.courseCount} active courses
             </span>
           </div>
         </div>
@@ -821,10 +952,10 @@ export default function TeacherRoutine() {
           </div>
           <div>
             <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-success)', fontFamily: 'var(--font-heading)' }}>
-              5 Spaces
+              {weeklySummary.roomCount} Spaces
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginTop: '4px', fontWeight: 600 }}>
-              Primary: Room 302 & Lab 2
+              Primary: {weeklySummary.primaryRooms}
             </span>
           </div>
         </div>
@@ -1202,7 +1333,7 @@ export default function TeacherRoutine() {
                   <button
                     onClick={() => {
                       setSelectedClass(null);
-                      triggerToast(`Loading classroom manager for ${selectedClass.code}...`);
+                      navigate('/teacher/attendance');
                     }}
                     className="btn btn-primary"
                     style={{ padding: '8px 18px', borderRadius: '12px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '6px' }}

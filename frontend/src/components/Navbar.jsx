@@ -318,16 +318,16 @@ export default function Navbar({ title, role, onMenuClick }) {
     <div className="dashboard-header" style={{ backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', zIndex: 30, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px' }}>
 
       {/* ==================== LEFT SECTION: Menu + Search / Title ==================== */}
-      <div className="flex items-center" style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, maxWidth: '450px' }}>
+      <div className="flex items-center navbar-left-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, maxWidth: '450px' }}>
         {/* Hamburger menu button — hidden on desktop via CSS (.mobile-menu-btn),
             visible on small screens to toggle the sidebar open */}
-        <button className="mobile-menu-btn" onClick={onMenuClick}>
-          <Menu size={24} />
+        <button className="mobile-menu-btn" onClick={onMenuClick} aria-label="Open Navigation Menu">
+          <Menu size={22} />
         </button>
         
         {role === 'Student' ? (
           /* Search bar for Student Dashboard (Rounded pill input with search icon) */
-          <div className="flex items-center" style={{ position: 'relative', width: '100%', maxWidth: '280px' }}>
+          <div className="flex items-center navbar-search-wrap" style={{ position: 'relative', width: '100%', maxWidth: '280px' }}>
             <Search size={16} style={{ position: 'absolute', left: '14px', color: 'var(--text-muted)' }} />
             <input 
               type="text" 
@@ -354,7 +354,7 @@ export default function Navbar({ title, role, onMenuClick }) {
       </div>
 
       {/* ==================== RIGHT SECTION: Actions & User Info ==================== */}
-      <div className="flex items-center" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <div className="flex items-center navbar-right-actions" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
 
         {/* Teacher Real-Time Biometric Check-In & Check-Out Button (Only visible for Teacher role) */}
         {role === 'Teacher' && (
@@ -363,7 +363,7 @@ export default function Navbar({ title, role, onMenuClick }) {
               type="button"
               onClick={handleToggleCheckInOut}
               disabled={isCheckLoading}
-              className="hover-lift"
+              className={`hover-lift navbar-checkin-btn ${isCheckedIn ? 'is-checked-in' : ''}`}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -499,20 +499,21 @@ export default function Navbar({ title, role, onMenuClick }) {
 
         {/* ---- User Profile Pill Card ---- */}
         {/* Shows avatar photo (if set) or gradient initials, plus the live display name */}
-        <div className="flex items-center" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 16px 6px 6px', background: 'rgba(255,255,255,0.02)', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 2px 6px rgba(0,0,0,0.1)' }}>
+        <div className="flex items-center navbar-user-pill" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 16px 6px 6px', background: 'rgba(255,255,255,0.02)', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 2px 6px rgba(0,0,0,0.1)' }}>
           {/* Avatar: shows uploaded photo or gradient initials circle */}
           {(user?.profile_picture || profile.avatarUrl) ? (
             <img
               src={user?.profile_picture || profile.avatarUrl}
               alt="Profile"
+              className="navbar-avatar"
               style={{
                 width: '32px',
                 height: '32px',
                 borderRadius: '50%',
                 objectFit: 'cover',
                 flexShrink: 0,
-                border: '2px solid #8B5CF6',
-                boxShadow: '0 0 10px rgba(139, 92, 246, 0.4)',
+                border: '2px solid var(--accent-primary)',
+                boxShadow: '0 0 8px rgba(110, 159, 139, 0.25)',
               }}
             />
           ) : (
@@ -520,11 +521,11 @@ export default function Navbar({ title, role, onMenuClick }) {
               width: '28px',
               height: '28px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #8B5CF6, #3B82F6)',
+              background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 0 10px rgba(139, 92, 246, 0.3)',
+              boxShadow: '0 0 8px rgba(110, 159, 139, 0.22)',
               flexShrink: 0,
               color: 'white',
               fontSize: initials ? '0.65rem' : '0.9rem',
@@ -534,11 +535,11 @@ export default function Navbar({ title, role, onMenuClick }) {
             </div>
           )}
           {/* User details — name and role label stacked vertically */}
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="navbar-user-text" style={{ display: 'flex', flexDirection: 'column' }}>
             {/* Display name — live from ProfileContext */}
             <div style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-primary)', lineHeight: 1.2 }}>{displayName}</div>
-            {/* Role badge — displays STUDENT label in purple when user is a student */}
-            <div style={{ fontSize: '0.65rem', color: '#8B5CF6', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1.1 }}>
+            {/* Role badge — displays role label */}
+            <div className="navbar-user-role" style={{ fontSize: '0.65rem', color: '#8B5CF6', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1.1 }}>
               {role === 'Student' ? 'STUDENT' : role}
             </div>
           </div>

@@ -204,12 +204,9 @@ export default function AdminDashboard() {
 
       {/* Top Banner */}
       <div 
-        className="glass-panel" 
+        className="glass-panel premium-card" 
         style={{
             padding: '24px 28px',
-            borderRadius: '16px',
-            background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(59, 130, 246, 0.1) 100%)',
-            border: '1px solid rgba(139, 92, 246, 0.25)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -218,24 +215,7 @@ export default function AdminDashboard() {
           }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
-            <span className="badge badge-primary" style={{ padding: '4px 10px', fontSize: '0.75rem' }}>
-              QGenix Central Core
-            </span>
-            <span style={{ 
-              display: 'inline-flex', 
-              alignItems: 'center', 
-              gap: '6px', 
-              fontSize: '0.75rem', 
-              padding: '3px 10px', 
-              borderRadius: '20px', 
-              background: isDbConnected ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-              color: isDbConnected ? '#34d399' : '#fbbf24',
-              border: `1px solid ${isDbConnected ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`
-            }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: isDbConnected ? '#34d399' : '#fbbf24' }}></span>
-              {isDbConnected ? 'Live Database Connected' : 'Syncing with DB...'}
-            </span>
+          <div style={{ marginBottom: '6px' }}>
             <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
               Academic Session 2026–2027
             </span>
@@ -243,9 +223,6 @@ export default function AdminDashboard() {
           <h2 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
             Executive Control Terminal
           </h2>
-          <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-            Real-time university operations, live student & faculty directory metrics, and AI platform telemetry.
-          </p>
         </div>
 
         {/* Quick Action Buttons */}
@@ -405,7 +382,7 @@ export default function AdminDashboard() {
       <div 
         style={{ 
           display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', 
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', 
           gap: '20px' 
         }}
       >
@@ -458,7 +435,7 @@ export default function AdminDashboard() {
       <div 
         style={{ 
           display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', 
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', 
           gap: '20px' 
         }}
       >

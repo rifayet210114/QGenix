@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import Card from '../../components/Card';
 import { useDeleteConfirm } from '../../contexts/DeleteConfirmContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { useAdminData } from '../../contexts/AdminDataContext';
 
 // ----------------------------------------------------------------------------
 // 1. INITIAL MOCK DATA (Matches Student notice database)
@@ -91,6 +93,19 @@ const initialNoticesData = [
 
 export default function TeacherNotices() {
   const { confirmDelete } = useDeleteConfirm();
+  const { user } = useAuth();
+  const {
+    notices: dbNotices = [],
+    batches = [],
+    addNotice,
+    deleteNotice
+  } = useAdminData() || {};
+
+  const teacherName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || user?.username || 'Course Instructor');
+  const teacherEmail = user?.email || 'faculty@qgenix.edu';
+
   const [isLightMode, setIsLightMode] = useState(document.body.classList.contains('light-mode'));
   
   useEffect(() => {
@@ -101,15 +116,30 @@ export default function TeacherNotices() {
     return () => observer.disconnect();
   }, []);
 
-  // Sync state with dynamic localStorage
+  // Sync state with DB notices from AdminDataContext (falling back to localStorage only if DB is empty)
   const [notices, setNotices] = useState(() => {
-    const saved = localStorage.getItem('qgenix_notices');
-    return saved ? JSON.parse(saved) : initialNoticesData;
+    if (Array.isArray(dbNotices) && dbNotices.length > 0) return dbNotices;
+    try {
+      const saved = localStorage.getItem('qgenix_notices');
+      return saved ? JSON.parse(saved) : initialNoticesData;
+    } catch (_) {
+      return initialNoticesData;
+    }
   });
+
+  useEffect(() => {
+    if (Array.isArray(dbNotices) && dbNotices.length > 0) {
+      setNotices(dbNotices);
+    }
+  }, [dbNotices]);
 
   // Re-sync whenever notices are updated across any tab/portal
   useEffect(() => {
     const handleSync = () => {
+      if (Array.isArray(dbNotices) && dbNotices.length > 0) {
+        setNotices(dbNotices);
+        return;
+      }
       const saved = localStorage.getItem('qgenix_notices');
       if (saved) {
         try {
@@ -123,13 +153,12 @@ export default function TeacherNotices() {
 
     window.addEventListener('storage', handleSync);
     window.addEventListener('qgenix_notices_updated', handleSync);
-    handleSync();
 
     return () => {
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('qgenix_notices_updated', handleSync);
     };
-  }, []);
+  }, [dbNotices]);
 
   // Mark all teacher notices as read upon opening this page
   useEffect(() => {
@@ -239,8 +268,8 @@ export default function TeacherNotices() {
     triggerToast(`Downloaded file: "${fileName}" successfully.`);
   };
 
-  // Publish dynamic notices submit
-  const handlePublishNotice = (e) => {
+  // Publish dynamic notices directly to Database + AdminDataContext
+  const handlePublishNotice = async (e) => {
     e.preventDefault();
     if (!pubTitle || !pubContent) {
       triggerToast('Please fill out Notice Title and Notice Content.');
@@ -248,82 +277,69 @@ export default function TeacherNotices() {
     }
 
     setIsPublishing(true);
-    setPublishProgress(15);
+    setPublishProgress(25);
 
-    const interval = setInterval(() => {
-      setPublishProgress((prev) => {
-        if (prev >= 90) {
-          clearInterval(interval);
-          return 90;
-        }
-        return prev + 25;
-      });
-    }, 200);
+    try {
+      const now = new Date();
+      const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      let hours = now.getHours();
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12 || 12;
+      const minutes = now.getMinutes().toString().padStart(2, '0');
+      const formattedTime = `${hours}:${minutes} ${ampm}`;
 
-    setTimeout(() => {
-      clearInterval(interval);
-      setPublishProgress(100);
+      const targetNote = (pubBatch !== 'All' || pubSemester !== 'All')
+        ? `\n\n[Target Cohort: ${pubBatch} • ${pubSemester}]`
+        : '';
 
-      setTimeout(() => {
-        const now = new Date();
-        const formattedDate = now.toISOString().split('T')[0];
-        
-        let hours = now.getHours();
-        const ampm = hours >= 12 ? 'PM' : 'AM';
-        hours = hours % 12;
-        hours = hours ? hours : 12; // the hour '0' should be '12'
-        const minutes = now.getMinutes().toString().padStart(2, '0');
-        const formattedTime = `${hours}:${minutes} ${ampm}`;
+      const newNoticePayload = {
+        title: pubTitle.trim(),
+        content: `${pubContent.trim()}${targetNote}`,
+        category: pubCategory,
+        audience: 'All Students & Teachers',
+        priority: pubCategory === 'Urgent' ? 'High' : 'Medium',
+        pinned: true,
+        author: teacherName,
+        sender: teacherName,
+        senderRole: user?.designation || 'Course Instructor',
+        senderEmail: teacherEmail,
+        date: formattedDate,
+        time: formattedTime,
+        targetBatch: pubBatch,
+        targetSemester: pubSemester,
+        attachment: pubAttachmentName.trim() || null
+      };
 
-        const attachmentsArray = [];
-        if (pubAttachmentName.trim()) {
-          attachmentsArray.push({
-            name: pubAttachmentName,
-            size: '1.2 MB'
-          });
-        }
-
-        const newNoticeItem = {
-          id: Date.now() + Math.random(),
-          title: pubTitle,
-          content: pubContent,
-          category: pubCategory,
-          audience: 'All Students & Teachers',
-          sender: 'Dr. Sarah Ahmed',
-          author: 'Dr. Sarah Ahmed',
-          senderRole: 'Course Instructor',
-          senderEmail: 'sarah.ahmed@qgenix.edu',
-          date: formattedDate,
-          time: formattedTime,
-          targetBatch: pubBatch,
-          targetSemester: pubSemester,
-          attachments: attachmentsArray,
-          isPinned: true
-        };
-
-        const updatedList = [newNoticeItem, ...notices];
+      setPublishProgress(70);
+      if (addNotice) {
+        await addNotice(newNoticePayload);
+      } else {
+        const updatedList = [{ id: Date.now(), ...newNoticePayload }, ...notices];
         setNotices(updatedList);
         localStorage.setItem('qgenix_notices', JSON.stringify(updatedList));
         window.dispatchEvent(new Event('qgenix_notices_updated'));
-        setSelectedNoticeId(newNoticeItem.id);
+      }
+      setPublishProgress(100);
 
-        // Reset fields
-        setPubTitle('');
-        setPubContent('');
-        setPubAttachmentName('');
-        setPubBatch('All');
-        setPubSemester('All');
-        setPubCategory('Academic');
+      // Reset fields
+      setPubTitle('');
+      setPubContent('');
+      setPubAttachmentName('');
+      setPubBatch('All');
+      setPubSemester('All');
+      setPubCategory('Academic');
 
-        setIsPublishing(false);
-        setActiveTab('feed');
-        triggerToast('Broadcast notice successfully published to student rosters.');
-      }, 300);
-
-    }, 1200);
+      setActiveTab('feed');
+      triggerToast('Broadcast notice successfully published to database & student rosters.');
+    } catch (err) {
+      triggerToast('Failed to publish notice. Please try again.');
+    } finally {
+      setIsPublishing(false);
+      setPublishProgress(0);
+    }
   };
 
-  // Delete posted notice function
+  // Delete posted notice function (persisted in DB)
   const handleDeleteNotice = (id) => {
     const targetNotice = notices.find(n => n.id === id);
     confirmDelete({
@@ -332,13 +348,15 @@ export default function TeacherNotices() {
       itemType: 'Broadcast Notice',
       warningText: 'This action cannot be undone. The notice will be permanently deleted from the broadcast feed.',
       confirmBtnText: 'Delete Notice',
-      onConfirm: () => {
+      onConfirm: async () => {
+        if (deleteNotice) {
+          await deleteNotice(id);
+        }
         const remainingNotices = notices.filter(n => n.id !== id);
         setNotices(remainingNotices);
         localStorage.setItem('qgenix_notices', JSON.stringify(remainingNotices));
         window.dispatchEvent(new Event('qgenix_notices_updated'));
         
-        // Auto select first notice after delete
         if (remainingNotices.length > 0) {
           setSelectedNoticeId(remainingNotices[0].id);
         } else {
@@ -803,8 +821,9 @@ export default function TeacherNotices() {
                       )}
                     </div>
 
-                    {/* Delete capability if posted by Sarah */}
-                    {(selectedNotice.sender === 'Dr. Sarah Ahmed' || selectedNotice.author === 'Dr. Sarah Ahmed') && (
+                    {/* Delete capability if posted by the logged-in teacher */}
+                    {((selectedNotice.sender && selectedNotice.sender.toLowerCase() === teacherName.toLowerCase()) ||
+                      (selectedNotice.author && selectedNotice.author.toLowerCase() === teacherName.toLowerCase())) && (
                       <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
                         <button
                           onClick={() => handleDeleteNotice(selectedNotice.id)}
@@ -884,9 +903,9 @@ export default function TeacherNotices() {
                       style={{ height: '38px', fontSize: '0.85rem', background: 'var(--bg-primary)', padding: '0 10px' }}
                     >
                       <option value="All">All Semesters</option>
-                      <option value="4th Semester">4th Semester</option>
-                      <option value="5th Semester">5th Semester</option>
-                      <option value="6th Semester">6th Semester</option>
+                      {['1st Semester', '2nd Semester', '3rd Semester', '4th Semester', '5th Semester', '6th Semester', '7th Semester', '8th Semester'].map(sem => (
+                        <option key={sem} value={sem}>{sem}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -900,9 +919,17 @@ export default function TeacherNotices() {
                       style={{ height: '38px', fontSize: '0.85rem', background: 'var(--bg-primary)', padding: '0 10px' }}
                     >
                       <option value="All">All Batches</option>
-                      <option value="Batch 20">Batch 20</option>
-                      <option value="Batch 21">Batch 21</option>
-                      <option value="Batch 22">Batch 22</option>
+                      {batches && batches.length > 0 ? (
+                        batches.map(b => (
+                          <option key={b.id || b.name} value={b.name}>{b.name}</option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="Batch 20">Batch 20</option>
+                          <option value="Batch 21">Batch 21</option>
+                          <option value="Batch 22">Batch 22</option>
+                        </>
+                      )}
                     </select>
                   </div>
 

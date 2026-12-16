@@ -268,7 +268,18 @@ export default function TeacherDashboard() {
     return [];
   }, [allocations, cleanTeacherName, user?.role]);
 
-  // Real Pending Assignments from database / localStorage
+  // Real Pending Assignments from database / localStorage (auto-sync on storage update)
+  const [assignmentSyncTick, setAssignmentSyncTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setAssignmentSyncTick(t => t + 1);
+    window.addEventListener('storage', bump);
+    window.addEventListener('qgenix_assignments_updated', bump);
+    return () => {
+      window.removeEventListener('storage', bump);
+      window.removeEventListener('qgenix_assignments_updated', bump);
+    };
+  }, []);
+
   const realAssignments = useMemo(() => {
     try {
       const savedAssignments = localStorage.getItem('qgenix_student_assignments');
@@ -292,31 +303,40 @@ export default function TeacherDashboard() {
     } catch (e) {
       return [];
     }
-  }, []);
+  }, [assignmentSyncTick]);
 
   // Real Low Attendance Alerts from database attendances & students
   const attendanceAlerts = useMemo(() => {
     if (!attendances || attendances.length === 0 || !students || students.length === 0) return [];
     
     const studentMap = new Map();
+    const keyToCanonical = new Map();
     students.forEach(s => {
       const sId = s.institutional_id || s.institutionalId || s.registration_no || `STU-${s.id}`;
-      studentMap.set(sId, {
+      const record = {
         id: sId,
         name: s.name || `${s.first_name || ''} ${s.last_name || ''}`.trim() || s.username,
         studentId: sId,
         total: 0,
         present: 0
-      });
+      };
+      studentMap.set(sId, record);
+      keyToCanonical.set(String(sId).toLowerCase(), sId);
+      if (s.db_id !== undefined) keyToCanonical.set(String(s.db_id), sId);
+      if (s.id !== undefined) keyToCanonical.set(String(s.id).toLowerCase(), sId);
     });
 
     attendances.forEach(att => {
-      if (Array.isArray(att.records)) {
-        att.records.forEach(r => {
-          const entry = studentMap.get(r.student_id);
+      const recordsList = att.student_records || att.studentRecords || att.records;
+      if (Array.isArray(recordsList)) {
+        recordsList.forEach(r => {
+          const rawKey = r.student_id || r.roll || r.id;
+          const canon = rawKey !== undefined ? keyToCanonical.get(String(rawKey).toLowerCase()) : null;
+          const entry = canon ? studentMap.get(canon) : null;
           if (entry) {
             entry.total += 1;
-            if (r.status === 'Present') entry.present += 1;
+            const st = String(r.status || '').toLowerCase();
+            if (st === 'present' || st === 'late') entry.present += 1;
           }
         });
       }
@@ -374,8 +394,16 @@ export default function TeacherDashboard() {
     results.forEach(r => {
       const sub = r.course_code || r.course || 'Course';
       if (!subjectMap[sub]) subjectMap[sub] = { total: 0, count: 0 };
-      const marks = parseFloat(r.marks_obtained !== undefined ? r.marks_obtained : r.total_marks) || 0;
-      subjectMap[sub].total += marks;
+      let pctScore = 0;
+      if (r.percentage !== undefined && r.percentage !== null) {
+        pctScore = parseFloat(r.percentage) || 0;
+      } else if (r.obtained_marks !== undefined) {
+        const maxM = parseFloat(r.max_marks) || 100;
+        pctScore = maxM > 0 ? ((parseFloat(r.obtained_marks) || 0) / maxM) * 100 : 0;
+      } else {
+        pctScore = parseFloat(r.marks_obtained !== undefined ? r.marks_obtained : r.total_marks) || 0;
+      }
+      subjectMap[sub].total += pctScore;
       subjectMap[sub].count += 1;
 
       const g = r.grade || 'F';
@@ -386,10 +414,25 @@ export default function TeacherDashboard() {
       else passCount += 1;
     });
 
+    // Compute real average attendance per subject from DB attendances
+    const courseAttMap = {};
+    (attendances || []).forEach(att => {
+      const cCode = (att.course_code || att.courseCode || '').trim();
+      if (!cCode) return;
+      if (!courseAttMap[cCode]) courseAttMap[cCode] = { total: 0, count: 0 };
+      const avg = parseFloat(att.average_attendance !== undefined ? att.average_attendance : att.averageAttendance);
+      if (!isNaN(avg)) {
+        courseAttMap[cCode].total += avg;
+        courseAttMap[cCode].count += 1;
+      }
+    });
+
     const subjectsData = Object.keys(subjectMap).map(k => ({
       subject: k,
       score: Math.round(subjectMap[k].total / subjectMap[k].count),
-      attendance: 90
+      attendance: courseAttMap[k] && courseAttMap[k].count > 0
+        ? Math.round(courseAttMap[k].total / courseAttMap[k].count)
+        : 0
     }));
 
     const gradeDist = Object.keys(gradeCounts)
@@ -407,7 +450,7 @@ export default function TeacherDashboard() {
       gradeDist: gradeDist.length > 0 ? gradeDist : [{ name: 'N/A', students: 0 }],
       passFail: passFail.length > 0 ? passFail : [{ name: 'No Data', value: 1, color: 'rgba(255,255,255,0.1)' }]
     };
-  }, [submittedExamResults]);
+  }, [submittedExamResults, attendances]);
 
   // Real Academic Events for Mini Calendar
   const realCalendarEvents = useMemo(() => {
@@ -450,17 +493,19 @@ export default function TeacherDashboard() {
   const studentOverview = useMemo(() => {
     const total = students.length || 0;
     
-    // Find today's attendances
-    const todayYMD = currentTime.toISOString().split('T')[0];
+    // Find today's attendances using local YYYY-MM-DD
+    const todayYMD = `${currentTime.getFullYear()}-${String(currentTime.getMonth() + 1).padStart(2, '0')}-${String(currentTime.getDate()).padStart(2, '0')}`;
     const todayAtts = (attendances || []).filter(a => a.date === todayYMD);
     
     let presentCount = 0;
     let absentCount = 0;
 
     todayAtts.forEach(att => {
-      if (Array.isArray(att.records)) {
-        att.records.forEach(r => {
-          if (r.status === 'Present') presentCount += 1;
+      const recordsList = att.student_records || att.studentRecords || att.records;
+      if (Array.isArray(recordsList)) {
+        recordsList.forEach(r => {
+          const st = String(r.status || '').toLowerCase();
+          if (st === 'present' || st === 'late') presentCount += 1;
           else absentCount += 1;
         });
       }

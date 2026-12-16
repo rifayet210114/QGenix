@@ -21,6 +21,10 @@ import {
   CheckCircle2, PlusCircle, FileUp, Sparkles, Edit3
 } from 'lucide-react';
 import Card from '../../components/Card';
+import { useAuth } from '../../contexts/AuthContext';
+import { useAdminData } from '../../contexts/AdminDataContext';
+import { useDeleteConfirm } from '../../contexts/DeleteConfirmContext';
+import { API_BASE } from '../../config';
 
 // ----------------------------------------------------------------------------
 // 1. INITIAL MOCK DATA FOR SUBMISSIONS (IF NOT SAVED IN LOCALSTORAGE)
@@ -55,6 +59,13 @@ const courseDetailsMap = {
 };
 
 export default function TeacherAssignments() {
+  const { user } = useAuth();
+  const { courses = [], batches = [], allocations = [] } = useAdminData() || {};
+  const { confirmDelete } = useDeleteConfirm();
+  const teacherName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || user?.username || 'Course Instructor');
+
   const [isLightMode, setIsLightMode] = useState(document.body.classList.contains('light-mode'));
   
   useEffect(() => {
@@ -65,22 +76,133 @@ export default function TeacherAssignments() {
     return () => observer.disconnect();
   }, []);
 
-  // Sync state with student assignments database
+  // Sync state with SQLite DB (fallback to localStorage when offline)
   const [assignments, setAssignments] = useState(() => {
-    const saved = localStorage.getItem('qgenix_student_assignments');
-    if (saved) {
-      return JSON.parse(saved);
+    try {
+      const saved = localStorage.getItem('qgenix_student_assignments');
+      return saved ? JSON.parse(saved) : [];
+    } catch (_) {
+      return [];
     }
-    return []; // fallback if not initialized by student yet
   });
 
-  // Submissions roster state
+  // Submissions roster state mapped by assignment ID
   const [submissions, setSubmissions] = useState(() => {
-    const saved = localStorage.getItem('qgenix_assignment_submissions');
-    return saved ? JSON.parse(saved) : initialSubmissions;
+    try {
+      const saved = localStorage.getItem('qgenix_assignment_submissions');
+      return saved ? JSON.parse(saved) : {};
+    } catch (_) {
+      return {};
+    }
   });
 
-  // Track state changes to local storage
+  const [loadingDb, setLoadingDb] = useState(true);
+  const [attachedFileData, setAttachedFileData] = useState('');
+
+  // Dynamic course options (prioritize teacher's allocated courses if any)
+  const availableCourses = useMemo(() => {
+    const map = new Map();
+    Object.keys(courseDetailsMap).forEach(code => map.set(code, courseDetailsMap[code]));
+    (courses || []).forEach(c => {
+      if (c.code) map.set(c.code, c.title || c.code);
+    });
+    const cleanT = teacherName.toLowerCase().replace(/^(dr\.|mr\.|mrs\.|ms\.|prof\.|engr\.)\s*/i, '').trim();
+    const myAllocs = (allocations || []).filter(a => {
+      const at = (a.teacher || '').toLowerCase();
+      return cleanT && (at.includes(cleanT) || cleanT.includes(at));
+    });
+    if (myAllocs.length > 0) {
+      return myAllocs.map(a => ({
+        code: a.courseCode || a.course_code,
+        title: a.courseName || a.course_name || map.get(a.courseCode || a.course_code) || ''
+      }));
+    }
+    if (courses && courses.length > 0) {
+      return courses.map(c => ({ code: c.code, title: c.title }));
+    }
+    return Object.keys(courseDetailsMap).map(code => ({ code, title: courseDetailsMap[code] }));
+  }, [courses, allocations, teacherName]);
+
+  const availableBatches = useMemo(() => {
+    if (batches && batches.length > 0) return batches.map(b => b.name).filter(Boolean);
+    return ['Batch 2023 - 2024', 'Batch 2022 - 2023', 'Batch 2021 - 2022'];
+  }, [batches]);
+
+  // Fetch assignments & submissions directly from Django DB
+  const fetchAssignmentsFromDB = async () => {
+    try {
+      setLoadingDb(true);
+      const res = await fetch(`${API_BASE}/api/auth/assignments/`);
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.results || []);
+        const mappedAssignments = [];
+        const mappedSubmissions = {};
+
+        list.forEach(item => {
+          mappedAssignments.push({
+            id: item.id,
+            title: item.title,
+            courseCode: item.course_code,
+            courseName: item.course_name || courseDetailsMap[item.course_code] || item.course_code,
+            dueDate: item.due_date,
+            remainingTime: 'Active',
+            status: 'Active',
+            priority: item.priority || 'Medium',
+            description: item.description,
+            instructions: Array.isArray(item.instructions) ? item.instructions : [],
+            totalMarks: item.total_marks || 100,
+            resources: item.attachment_name
+              ? [{ id: `res-${item.id}`, title: item.attachment_name, size: item.attachment_size || 'Document', data: item.attachment_data || '' }]
+              : [],
+            batch: item.batch,
+            semester: item.semester,
+            teacherName: item.teacher_name
+          });
+
+          mappedSubmissions[item.id] = (item.submissions || []).map(s => ({
+            id: s.id,
+            studentId: s.student_uid,
+            studentName: s.student_name,
+            batch: s.batch || item.batch,
+            status: s.status || 'Pending',
+            marks: s.obtained_marks,
+            feedback: s.feedback || '',
+            file: s.file_name || null,
+            fileSize: s.file_size || '',
+            fileData: s.file_data || '',
+            time: s.submitted_at ? new Date(s.submitted_at).toLocaleString() : null
+          }));
+        });
+
+        setAssignments(mappedAssignments);
+        setSubmissions(mappedSubmissions);
+        if (mappedAssignments.length > 0 && !mappedAssignments.some(a => a.id === selectedAssignmentId)) {
+          setSelectedAssignmentId(mappedAssignments[0].id);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not load assignments from DB, using cached fallback:', err);
+    } finally {
+      setLoadingDb(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAssignmentsFromDB();
+    let bc;
+    try {
+      bc = new BroadcastChannel('qgenix_assignments_sync');
+      bc.onmessage = () => fetchAssignmentsFromDB();
+    } catch (_) {}
+    window.addEventListener('qgenix_assignments_updated', fetchAssignmentsFromDB);
+    return () => {
+      if (bc) bc.close();
+      window.removeEventListener('qgenix_assignments_updated', fetchAssignmentsFromDB);
+    };
+  }, []);
+
+  // Track state changes to local storage for dashboard quick summary
   useEffect(() => {
     localStorage.setItem('qgenix_student_assignments', JSON.stringify(assignments));
   }, [assignments]);
@@ -102,8 +224,20 @@ export default function TeacherAssignments() {
   const [formTitle, setFormTitle] = useState('');
   const [formCourse, setFormCourse] = useState('CSE-301');
   const [formSemester, setFormSemester] = useState('5th Semester');
-  const [formBatch, setFormBatch] = useState('Batch 21');
+  const [formBatch, setFormBatch] = useState('All');
   const [formDueDate, setFormDueDate] = useState('');
+
+  useEffect(() => {
+    if (availableCourses.length > 0 && !availableCourses.some(c => c.code === formCourse)) {
+      setFormCourse(availableCourses[0].code);
+    }
+  }, [availableCourses]);
+
+  useEffect(() => {
+    if (availableBatches.length > 0 && formBatch === 'All') {
+      setFormBatch(availableBatches[0]);
+    }
+  }, [availableBatches]);
   const [formPriority, setFormPriority] = useState('Medium');
   const [formMarks, setFormMarks] = useState(100);
   const [formDescription, setFormDescription] = useState('');
@@ -137,11 +271,16 @@ export default function TeacherAssignments() {
     if (file) {
       setAttachedFileName(file.name);
       setAttachedFileSize((file.size / (1024 * 1024)).toFixed(1) + ' MB');
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setAttachedFileData(reader.result || '');
+      };
+      reader.readAsDataURL(file);
     }
   };
 
-  // Publish Assignment Submit Handler
-  const handlePublishAssignment = (e) => {
+  // Publish Assignment Submit Handler (100% DB-backed)
+  const handlePublishAssignment = async (e) => {
     e.preventDefault();
     if (!formTitle || !formDueDate || !formDescription) {
       triggerToast('Please fill out all required fields.');
@@ -149,136 +288,127 @@ export default function TeacherAssignments() {
     }
 
     setIsPublishing(true);
-    setPublishProgress(10);
+    setPublishProgress(30);
 
-    // Simulated RAG indexing / upload timer progress
-    const interval = setInterval(() => {
-      setPublishProgress((prev) => {
-        if (prev >= 95) {
-          clearInterval(interval);
-          return 95;
-        }
-        return prev + 25;
+    try {
+      const selectedCourseObj = availableCourses.find(c => c.code === formCourse);
+      const courseName = selectedCourseObj?.title || courseDetailsMap[formCourse] || formCourse;
+      const parsedInstructions = formInstructions
+        ? formInstructions.split('\n').filter(line => line.trim() !== '')
+        : ['Submit your work before the deadline.', 'Plagiarism checks are enabled.'];
+
+      const res = await fetch(`${API_BASE}/api/auth/assignments/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: formTitle.trim(),
+          course_code: formCourse,
+          course_name: courseName,
+          batch: formBatch,
+          semester: formSemester,
+          teacher_name: teacherName,
+          due_date: formDueDate,
+          priority: formPriority,
+          total_marks: Number(formMarks) || 100,
+          description: formDescription.trim(),
+          instructions: parsedInstructions,
+          attachment_name: attachedFileName,
+          attachment_size: attachedFileSize,
+          attachment_data: attachedFileData
+        })
       });
-    }, 200);
 
-    setTimeout(() => {
-      clearInterval(interval);
+      setPublishProgress(90);
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      await fetchAssignmentsFromDB();
       setPublishProgress(100);
 
-      setTimeout(() => {
-        const newAssignmentId = Date.now();
-        const courseName = courseDetailsMap[formCourse] || 'Advanced Studies';
+      window.dispatchEvent(new Event('qgenix_assignments_updated'));
+      window.dispatchEvent(new Event('qgenix_notices_updated'));
+      try {
+        const bc = new BroadcastChannel('qgenix_assignments_sync');
+        bc.postMessage({ type: 'ASSIGNMENT_CREATED', timestamp: Date.now() });
+        bc.close();
+      } catch (_) {}
 
-        // Parse instructions split by newline or comma
-        const parsedInstructions = formInstructions
-          ? formInstructions.split('\n').filter(line => line.trim() !== '')
-          : ['Submit a detailed lab worksheet.', 'Plagiarism checks are enabled.'];
+      setFormTitle('');
+      setFormDueDate('');
+      setFormDescription('');
+      setFormInstructions('');
+      setAttachedFileName('');
+      setAttachedFileSize('');
+      setAttachedFileData('');
 
-        const resourceList = attachedFileName 
-          ? [{ id: Date.now() + 1, title: attachedFileName, size: attachedFileSize, type: 'pdf' }]
-          : [];
-
-        // 1. Construct new assignment object
-        const newAssignment = {
-          id: newAssignmentId,
-          title: formTitle,
-          courseCode: formCourse,
-          courseName: courseName,
-          dueDate: formDueDate,
-          remainingTime: 'Upcoming task',
-          status: 'Pending',
-          priority: formPriority,
-          description: formDescription,
-          instructions: parsedInstructions,
-          totalMarks: Number(formMarks),
-          obtainedMarks: null,
-          feedback: null,
-          progressStage: 0,
-          resources: resourceList,
-          history: [],
-          submittedFiles: [],
-          batch: formBatch,
-          semester: formSemester
-        };
-
-        // 2. Append to local assignments state (dynamic sync to student portal)
-        setAssignments(prev => [newAssignment, ...prev]);
-
-        // 3. Initialize mock submissions table for this new assignment
-        // Map from students in active list
-        const newSubmissionsList = [
-          { studentId: 'UG02-112', studentName: 'Rafayel Ahmed', batch: formBatch, status: 'Pending', marks: null, feedback: null, file: null, time: null },
-          { studentId: 'UG02-145', studentName: 'Noshin Tasnim', batch: formBatch, status: 'Pending', marks: null, feedback: null, file: null, time: null },
-          { studentId: 'UG02-098', studentName: 'Sajjad Karim', batch: formBatch, status: 'Pending', marks: null, feedback: null, file: null, time: null }
-        ];
-
-        setSubmissions(prev => ({
-          ...prev,
-          [newAssignmentId]: newSubmissionsList
-        }));
-
-        // Reset form variables
-        setFormTitle('');
-        setFormDueDate('');
-        setFormDescription('');
-        setFormInstructions('');
-        setAttachedFileName('');
-        setAttachedFileSize('');
-
-        setIsPublishing(false);
-        setActiveTab('list');
-        triggerToast(`Successfully assigned "${formTitle}" to ${formBatch}`);
-      }, 300);
-
-    }, 1200);
+      setActiveTab('list');
+      triggerToast(`Published "${formTitle}" to ${formBatch} in database!`);
+    } catch (err) {
+      console.error('Failed to publish assignment:', err);
+      triggerToast('Failed to publish assignment to server.');
+    } finally {
+      setIsPublishing(false);
+      setPublishProgress(0);
+    }
   };
 
-  // Grade evaluation submission handler
-  const handleGradeSubmission = (assignmentId, studentId) => {
+  // Delete Assignment from DB
+  const handleDeleteAssignment = (assign) => {
+    confirmDelete({
+      title: 'Delete Assignment',
+      itemName: assign.title,
+      itemType: 'Course Assignment',
+      warningText: 'This will permanently delete the assignment and all student submissions for it.',
+      confirmBtnText: 'Delete Assignment',
+      onConfirm: async () => {
+        try {
+          await fetch(`${API_BASE}/api/auth/assignments/${assign.id}/`, { method: 'DELETE' });
+          await fetchAssignmentsFromDB();
+          window.dispatchEvent(new Event('qgenix_assignments_updated'));
+          triggerToast(`Deleted assignment "${assign.title}".`);
+        } catch (err) {
+          triggerToast('Failed to delete assignment.');
+        }
+      }
+    });
+  };
+
+  // Grade evaluation submission handler (100% DB-backed)
+  const handleGradeSubmission = async (assignmentId, studentId) => {
     const marks = Number(evalMarks[studentId]);
     const feedback = evalFeedback[studentId] || '';
 
-    if (isNaN(marks) || marks === undefined || marks === '') {
+    if (evalMarks[studentId] === undefined || evalMarks[studentId] === '' || isNaN(marks)) {
       triggerToast('Please provide a valid marks value.');
       return;
     }
 
-    // 1. Update the teacher's submissions list
-    setSubmissions(prev => {
-      const updatedList = prev[assignmentId].map(sub => {
-        if (sub.studentId === studentId) {
-          return {
-            ...sub,
-            status: 'Graded',
-            marks: marks,
-            feedback: feedback
-          };
-        }
-        return sub;
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/assignments/${assignmentId}/grade/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          student_uid: studentId,
+          obtained_marks: marks,
+          feedback: feedback
+        })
       });
-      return {
-        ...prev,
-        [assignmentId]: updatedList
-      };
-    });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    // 2. Update the student's assignments database (so student dashboard updates in real-time)
-    setAssignments(prev => prev.map(a => {
-      if (a.id === Number(assignmentId)) {
-        // If student matches or is the currently logged in student (simulated by updating details)
-        return {
-          ...a,
-          status: 'Graded',
-          obtainedMarks: marks,
-          feedback: feedback,
-          progressStage: 4 // Graded stage
-        };
-      }
-      return a;
-    }));
-
-    triggerToast(`Marks saved successfully for candidate ID ${studentId}.`);
+      await fetchAssignmentsFromDB();
+      window.dispatchEvent(new Event('qgenix_assignments_updated'));
+      try {
+        const bc = new BroadcastChannel('qgenix_assignments_sync');
+        bc.postMessage({ type: 'ASSIGNMENT_GRADED', assignmentId, studentId });
+        bc.close();
+      } catch (_) {}
+      triggerToast(`Marks saved to database for ${studentId}.`);
+    } catch (err) {
+      console.error('Grading failed:', err);
+      triggerToast('Failed to save grade to database.');
+    }
   };
 
   // Filter assignments
@@ -580,8 +710,8 @@ export default function TeacherAssignments() {
                         style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
                       >
                         <option value="All" style={{ background: 'var(--bg-primary)' }}>All Subjects</option>
-                        {Object.keys(courseDetailsMap).map(code => (
-                          <option key={code} value={code} style={{ background: 'var(--bg-primary)' }}>{code}</option>
+                        {availableCourses.map(c => (
+                          <option key={c.code} value={c.code} style={{ background: 'var(--bg-primary)' }}>{c.code}</option>
                         ))}
                       </select>
                     </div>
@@ -598,9 +728,9 @@ export default function TeacherAssignments() {
                         style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontSize: '0.82rem', outline: 'none', cursor: 'pointer' }}
                       >
                         <option value="All" style={{ background: 'var(--bg-primary)' }}>All Batches</option>
-                        <option value="Batch 20" style={{ background: 'var(--bg-primary)' }}>Batch 20</option>
-                        <option value="Batch 21" style={{ background: 'var(--bg-primary)' }}>Batch 21</option>
-                        <option value="Batch 22" style={{ background: 'var(--bg-primary)' }}>Batch 22</option>
+                        {availableBatches.map(b => (
+                          <option key={b} value={b} style={{ background: 'var(--bg-primary)' }}>{b}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -634,7 +764,7 @@ export default function TeacherAssignments() {
                 </p>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '20px' }}>
                 {filteredAssignments.map((assign) => {
                   // Count submissions for this task
                   const subList = submissions[assign.id] || [];
@@ -692,18 +822,28 @@ export default function TeacherAssignments() {
                         </span>
                       </div>
 
-                      {/* Grade submission action button */}
-                      <button
-                        onClick={() => {
-                          setSelectedAssignmentId(assign.id);
-                          setActiveTab('submissions');
-                        }}
-                        className="btn btn-secondary"
-                        style={{ padding: '8px 12px', fontSize: '0.8rem', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                      >
-                        <Award size={14} />
-                        <span>Open Evaluation Gradebook</span>
-                      </button>
+                      {/* Grade submission & Delete action buttons */}
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          onClick={() => {
+                            setSelectedAssignmentId(assign.id);
+                            setActiveTab('submissions');
+                          }}
+                          className="btn btn-secondary"
+                          style={{ flex: 1, padding: '8px 12px', fontSize: '0.8rem', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                        >
+                          <Award size={14} />
+                          <span>Open Gradebook</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteAssignment(assign)}
+                          className="btn btn-secondary"
+                          style={{ padding: '8px 10px', fontSize: '0.8rem', borderRadius: '10px', color: '#EF4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}
+                          title="Delete assignment"
+                        >
+                          ✕
+                        </button>
+                      </div>
 
                     </div>
                   );
@@ -752,8 +892,8 @@ export default function TeacherAssignments() {
                       className="input-field"
                       style={{ height: '38px', fontSize: '0.85rem', background: 'var(--bg-primary)', padding: '0 10px' }}
                     >
-                      {Object.keys(courseDetailsMap).map(code => (
-                        <option key={code} value={code}>{code} - {courseDetailsMap[code].substring(0, 18)}...</option>
+                      {availableCourses.map(c => (
+                        <option key={c.code} value={c.code}>{c.code} - {(c.title || '').substring(0, 26)}</option>
                       ))}
                     </select>
                   </div>
@@ -767,9 +907,10 @@ export default function TeacherAssignments() {
                       className="input-field"
                       style={{ height: '38px', fontSize: '0.85rem', background: 'var(--bg-primary)', padding: '0 10px' }}
                     >
-                      <option value="4th Semester">4th Semester</option>
-                      <option value="5th Semester">5th Semester</option>
-                      <option value="6th Semester">6th Semester</option>
+                      <option value="All">All Semesters</option>
+                      {['1st Semester', '2nd Semester', '3rd Semester', '4th Semester', '5th Semester', '6th Semester', '7th Semester', '8th Semester'].map(sem => (
+                        <option key={sem} value={sem}>{sem}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -782,9 +923,10 @@ export default function TeacherAssignments() {
                       className="input-field"
                       style={{ height: '38px', fontSize: '0.85rem', background: 'var(--bg-primary)', padding: '0 10px' }}
                     >
-                      <option value="Batch 20">Batch 20</option>
-                      <option value="Batch 21">Batch 21</option>
-                      <option value="Batch 22">Batch 22</option>
+                      <option value="All">All Batches</option>
+                      {availableBatches.map(b => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -957,7 +1099,7 @@ export default function TeacherAssignments() {
             {/* Active task select row */}
             <Card className="glass-card-assignments" style={{ padding: '20px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '280px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 'min(100%, 240px)' }}>
                   <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 'bold', whiteSpace: 'nowrap' }}>Select Assignment:</label>
                   
                   <select
@@ -1064,12 +1206,28 @@ export default function TeacherAssignments() {
                                 )}
                               </td>
 
-                              {/* Uploaded File name */}
+                              {/* Uploaded File name (real download if fileData exists) */}
                               <td style={{ padding: '12px 16px', color: 'var(--text-primary)', fontWeight: 500 }}>
                                 {sub.file ? (
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <div
+                                    onClick={() => {
+                                      if (sub.fileData) {
+                                        const link = document.createElement('a');
+                                        link.href = sub.fileData;
+                                        link.download = sub.file;
+                                        document.body.appendChild(link);
+                                        link.click();
+                                        document.body.removeChild(link);
+                                        triggerToast(`Downloading ${sub.file}...`);
+                                      } else {
+                                        triggerToast(`File "${sub.file}" recorded.`);
+                                      }
+                                    }}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                                    title="Download submission file"
+                                  >
                                     <FileText size={14} className="text-violet-400" />
-                                    <span style={{ textDecoration: 'underline', cursor: 'pointer' }} title="Download submission file">
+                                    <span style={{ textDecoration: 'underline' }}>
                                       {sub.file}
                                     </span>
                                   </div>

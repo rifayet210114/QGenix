@@ -114,9 +114,13 @@ export const AuthProvider = ({ children }) => {
           username: data.user.username,
           email: data.user.email,
           role: userRole, // 'ADMIN', 'TEACHER', 'STUDENT'
+          first_name: data.user.first_name || '',
+          last_name: data.user.last_name || '',
           name: `${data.user.first_name || ''} ${data.user.last_name || ''}`.trim() || data.user.username,
           department: data.user.department || 'Academic',
           institutionalId: data.user.institutional_id || '',
+          institutional_id: data.user.institutional_id || '',
+          phone_number: data.user.phone_number || '',
           batch: data.user.batch || '',
           designation: data.user.designation || '',
           profile_picture: data.user.profile_picture || '',
@@ -369,6 +373,17 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('qgenix_auth');
   };
 
+  /**
+   * Update authenticated user fields in state & localStorage
+   */
+  const updateUser = (updates) => {
+    setUser(prev => {
+      if (!prev) return prev;
+      const next = typeof updates === 'function' ? updates(prev) : { ...prev, ...updates };
+      return next;
+    });
+  };
+
   // Helper flags for role verification
   const isAuthenticated = !!user;
   const isAdmin = user?.role === 'ADMIN';
@@ -389,6 +404,7 @@ export const AuthProvider = ({ children }) => {
         login,
         registerStudent,
         logout,
+        updateUser,
       }}
     >
       {children}

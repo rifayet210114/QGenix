@@ -579,3 +579,69 @@ class OnlineClassSession(models.Model):
 
     def __str__(self):
         return f"{self.course_code}: {self.title} ({self.batch} - {self.semester} - Sec {self.section}) [{self.status}]"
+
+
+
+class Assignment(models.Model):
+    """
+    Teacher-created course assignments synced in real time with Student portal.
+    """
+    title = models.CharField(max_length=255)
+    course_code = models.CharField(max_length=50)
+    course_name = models.CharField(max_length=255, blank=True, default='')
+    batch = models.CharField(max_length=100, default='All')
+    semester = models.CharField(max_length=50, default='All')
+    teacher = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_assignments')
+    teacher_name = models.CharField(max_length=150, blank=True, default='Course Instructor')
+    due_date = models.CharField(max_length=50)
+    priority = models.CharField(max_length=30, default='Medium')
+    total_marks = models.FloatField(default=100.0)
+    description = models.TextField()
+    instructions = models.JSONField(default=list, blank=True)
+    attachment_name = models.CharField(max_length=255, blank=True, default='')
+    attachment_size = models.CharField(max_length=50, blank=True, default='')
+    attachment_data = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'course_assignments'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.course_code}: {self.title} ({self.batch})"
+
+
+class AssignmentSubmission(models.Model):
+    """
+    Individual student submissions and teacher evaluations for an Assignment.
+    """
+    STATUS_CHOICES = (
+        ('Pending', 'Pending'),
+        ('In Progress', 'In Progress'),
+        ('Submitted', 'Submitted'),
+        ('Graded', 'Graded'),
+    )
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='submissions')
+    student = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='assignment_submissions')
+    student_uid = models.CharField(max_length=50)
+    student_name = models.CharField(max_length=150)
+    batch = models.CharField(max_length=100, blank=True, default='')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='Pending')
+    obtained_marks = models.FloatField(null=True, blank=True)
+    feedback = models.TextField(blank=True, default='')
+    file_name = models.CharField(max_length=255, blank=True, default='')
+    file_size = models.CharField(max_length=50, blank=True, default='')
+    file_data = models.TextField(blank=True, default='')
+    history = models.JSONField(default=list, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    graded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'assignment_submissions'
+        unique_together = ('assignment', 'student_uid')
+        ordering = ['-submitted_at', 'student_uid']
+
+    def __str__(self):
+        return f"{self.student_uid} -> {self.assignment.title} [{self.status}]"

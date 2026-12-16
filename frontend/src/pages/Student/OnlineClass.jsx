@@ -121,35 +121,32 @@ export default function StudentOnlineClass() {
   const isGoogleMeet = (link) => (link || '').includes('meet.google.com');
 
   return (
-    <div style={{ padding: '24px 32px', minHeight: '100%', color: '#f3f4f6' }}>
+    <div className="page-pad-responsive" style={{ minHeight: '100%', color: 'var(--text-primary)' }}>
       {/* Header Section */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <div style={{ padding: '8px', borderRadius: '12px', background: 'rgba(139, 92, 246, 0.15)', color: '#c084fc', border: '1px solid rgba(139, 92, 246, 0.3)' }}>
+            <div style={{ padding: '8px', borderRadius: '12px', background: 'var(--bg-tertiary)', color: 'var(--accent-primary)', border: '1px solid var(--border-color-light)' }}>
               <Video size={24} />
             </div>
-            <h1 style={{ fontSize: '1.85rem', fontWeight: '800', letterSpacing: '-0.02em', margin: 0, color: '#ffffff' }}>
+            <h1 style={{ fontSize: '1.85rem', fontWeight: '800', letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
               Online Live Classroom
             </h1>
           </div>
-          <p style={{ margin: 0, color: '#9ca3af', fontSize: '0.95rem', maxWidth: '680px' }}>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: '680px' }}>
             Join interactive lectures conducted live by your course instructors with full HD audio, video, screen share, and group chat.
           </p>
         </div>
 
         <button
           onClick={fetchClasses}
-          className="navbar-btn-hover"
+          className="btn btn-secondary"
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
             padding: '10px 16px',
             borderRadius: '10px',
-            background: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            color: '#d1d5db',
             fontWeight: '600',
             cursor: 'pointer'
           }}
@@ -160,34 +157,33 @@ export default function StudentOnlineClass() {
 
       {/* Student Enrollment Status Pill */}
       <div
+        className="glass-panel"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '14px 20px',
           borderRadius: '14px',
-          background: 'rgba(17, 24, 39, 0.6)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
           marginBottom: '28px',
           flexWrap: 'wrap',
           gap: '12px'
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#34d399', boxShadow: '0 0 10px #34d399' }} />
-          <div style={{ fontSize: '0.9rem', color: '#d1d5db' }}>
-            Enrolled Academic Cohort: <strong style={{ color: '#ffffff' }}>{studentBatch}</strong>
+          <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-success)', boxShadow: '0 0 8px rgba(34, 197, 94, 0.45)' }} />
+          <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            Enrolled Academic Cohort: <strong style={{ color: 'var(--text-primary)' }}>{studentBatch}</strong>
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: '12px', fontSize: '0.85rem' }}>
-          <span style={{ padding: '4px 12px', borderRadius: '8px', background: 'rgba(139, 92, 246, 0.15)', color: '#c084fc', border: '1px solid rgba(139, 92, 246, 0.3)', fontWeight: '600' }}>
+          <span className="badge badge-primary" style={{ padding: '4px 12px', borderRadius: '8px', fontWeight: '600' }}>
             {studentSemester}
           </span>
-          <span style={{ padding: '4px 12px', borderRadius: '8px', background: 'rgba(59, 130, 246, 0.15)', color: '#93c5fd', border: '1px solid rgba(59, 130, 246, 0.3)', fontWeight: '600' }}>
+          <span className="badge badge-info" style={{ padding: '4px 12px', borderRadius: '8px', fontWeight: '600' }}>
             Section {studentSection}
           </span>
-          <span style={{ padding: '4px 12px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.06)', color: '#d1d5db', fontWeight: '600' }}>
+          <span className="badge badge-info" style={{ padding: '4px 12px', borderRadius: '8px', fontWeight: '600' }}>
             {studentDept}
           </span>
         </div>
@@ -366,22 +362,21 @@ export default function StudentOnlineClass() {
       ) : (
         /* No active class right now placeholder */
         <div
+          className="glass-panel"
           style={{
             padding: '48px 24px',
             borderRadius: '16px',
-            background: 'rgba(17, 24, 39, 0.5)',
-            border: '1px dashed rgba(255, 255, 255, 0.12)',
             textAlign: 'center',
             marginBottom: '32px'
           }}
         >
-          <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(139, 92, 246, 0.1)', color: '#c084fc', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
+          <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
             <Video size={28} />
           </div>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: '700', color: '#ffffff', margin: '0 0 8px 0' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-primary)', margin: '0 0 8px 0' }}>
             No Live Online Class Active Right Now
           </h3>
-          <p style={{ color: '#9ca3af', fontSize: '0.92rem', maxWidth: '480px', margin: '0 auto 16px auto', lineHeight: '1.5' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: '480px', margin: '0 auto 16px auto', lineHeight: '1.5' }}>
             When your course instructor starts an online lecture for <strong>{studentBatch} ({studentSemester})</strong>, an instant notification banner will pop up here.
           </p>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#34d399', background: 'rgba(52, 211, 153, 0.1)', padding: '6px 14px', borderRadius: '20px' }}>

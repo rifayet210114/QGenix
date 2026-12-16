@@ -33,7 +33,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 // [MODIFICATION: Added Building2, ShieldAlert, Sparkles for complete Admin console navigation icons]
 import { 
   LayoutDashboard, Users, Settings, BookOpen, FileText, 
-  CheckSquare, Calendar, CalendarCheck, 
+  CheckSquare, Calendar, CalendarCheck, FileCheck, TrendingUp,
   Award, Clock, Bell, MessageSquare, FolderOpen, BrainCircuit, User, LogOut,
   Building2, ShieldAlert, Sparkles, Archive, Crown, Video
 } from 'lucide-react';
@@ -140,8 +140,10 @@ const teacherLinks = [
   { path: '/teacher/courses', label: 'Courses', icon: <BookOpen size={20} /> },
   { path: '/teacher/students', label: 'Students', icon: <Users size={20} /> },
   { path: '/teacher/exams', label: 'Exams', icon: <FileText size={20} /> },
+  { path: '/teacher/evaluation', label: 'Evaluation Center', icon: <FileCheck size={20} /> },
   { path: '/teacher/assignments', label: 'Assignments', icon: <CheckSquare size={20} /> },
   { path: '/teacher/results', label: 'Result', icon: <Award size={20} /> },
+  { path: '/teacher/analytics', label: 'Analytics', icon: <TrendingUp size={20} /> },
   { path: '/teacher/routine', label: 'Routine', icon: <Clock size={20} /> },
   { path: '/teacher/notices', label: 'Notice', icon: <Bell size={20} /> },
   { path: '/teacher/profile', label: 'Profile', icon: <User size={20} /> },

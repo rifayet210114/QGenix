@@ -46,7 +46,10 @@ from .views import (
     PublishBatchExamResultsView,
     UnpublishBatchExamResultsView,
     OnlineClassSessionViewSet,
-    StudentAllocatedCoursesView
+    StudentAllocatedCoursesView,
+    AssignmentViewSet,
+    FacultyLeaveView,
+    EvaluateExamSubmissionView
 )
 
 router = DefaultRouter()
@@ -66,6 +69,7 @@ router.register(r'audit-logs', AuditLogViewSet, basename='admin-audit-logs')
 router.register(r'ai-questions', AIQuestionPaperViewSet, basename='admin-ai-questions')
 router.register(r'student-exam-results', StudentExamResultViewSet, basename='student-exam-results')
 router.register(r'online-classes', OnlineClassSessionViewSet, basename='online-classes')
+router.register(r'assignments', AssignmentViewSet, basename='assignments')
 
 
 urlpatterns = [
@@ -78,6 +82,8 @@ urlpatterns = [
     # Faculty Timesheet Logging & Reporting API (100% Real-Time DB Synced)
     path('faculty-timesheet/', FacultyTimesheetView.as_view(), name='faculty-timesheet'),
     path('faculty-timesheet/<int:pk>/', FacultyTimesheetView.as_view(), name='faculty-timesheet-detail'),
+    path('faculty-leave/', FacultyLeaveView.as_view(), name='faculty-leave'),
+    path('evaluate-submission/', EvaluateExamSubmissionView.as_view(), name='evaluate-submission'),
     # Teacher Course Resources, Books & Notes Management (100% DB Table: teacher_course_resources)
     path('teacher-resources/', TeacherCourseResourceView.as_view(), name='teacher-resources'),
     # Student Allocated Courses (100% DB-driven)

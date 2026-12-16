@@ -24,6 +24,8 @@ import {
 import Card from '../../components/Card';
 import { useProfile } from '../../contexts/ProfileContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAdminData } from '../../contexts/AdminDataContext';
+import { API_BASE } from '../../config';
 
 const initialPersonalData = {
   firstName: 'Sarah',
@@ -54,9 +56,55 @@ const initialProfessionalData = {
 };
 
 export default function TeacherProfile() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   // Sync page state with global ProfileContext
   const { profile, setProfile } = useProfile();
+  const { allocations = [], students = [] } = useAdminData() || {};
+
+  const teacherFullName = user?.first_name
+    ? `${user.first_name} ${user.last_name || ''}`.trim()
+    : (user?.name || user?.username || `${profile.firstName || ''} ${profile.lastName || ''}`.trim() || 'Faculty Member');
+  const teacherIdDisplay = user?.institutionalId || user?.institutional_id || (user?.id ? `FAC-${user.id}` : initialProfessionalData.teacherId);
+  const teacherDeptDisplay = user?.department || initialProfessionalData.department;
+
+  const myTeachingRoles = useMemo(() => {
+    const tName = teacherFullName.toLowerCase();
+    const cleanT = tName.replace(/^(dr\.|mr\.|mrs\.|ms\.|prof\.|engr\.)\s*/i, '').trim();
+    const uUser = (user?.username || '').toLowerCase().trim();
+    const uFirst = (user?.first_name || '').toLowerCase().trim();
+
+    const matched = (allocations || []).filter(a => {
+      const at = (a.teacher || '').toLowerCase().trim();
+      if (!at) return false;
+      return (
+        (cleanT && (at.includes(cleanT) || cleanT.includes(at))) ||
+        (uUser && at.includes(uUser)) ||
+        (uFirst && at.includes(uFirst))
+      );
+    });
+
+    return matched.map(a => {
+      const code = a.courseCode || a.course_code || '';
+      const name = a.courseName || a.course_name || code;
+      const batch = a.batch || 'All Batches';
+      const section = a.section || 'Sec A';
+      const batchDigits = String(batch).replace(/\D/g, '');
+      const enrolledCount = (students || []).filter(s => {
+        const sb = String(s.batch || '');
+        const bMatch = sb === batch || (batchDigits && sb.includes(batchDigits));
+        return bMatch;
+      }).length;
+      return {
+        id: a.id || `${code}-${batch}-${section}`,
+        code,
+        name,
+        batch,
+        section,
+        weeklyDays: a.weeklyDays || a.weekly_days || 'TBA',
+        enrolledCount
+      };
+    });
+  }, [allocations, students, teacherFullName, user]);
 
   const [isLightMode, setIsLightMode] = useState(document.body.classList.contains('light-mode'));
   
@@ -77,14 +125,14 @@ export default function TeacherProfile() {
     try {
       const saved = localStorage.getItem('qgenix_teacher_personalData');
       const data = saved ? JSON.parse(saved) : { ...initialPersonalData };
-      if (user?.name) {
-        const parts = user.name.split(' ');
-        data.firstName = parts[0] || data.firstName;
-        data.lastName = parts.slice(1).join(' ') || data.lastName;
-      } else {
-        if (!data.firstName && profile.firstName) data.firstName = profile.firstName;
-        if (!data.lastName && profile.lastName) data.lastName = profile.lastName;
-      }
+      if (user?.first_name) data.firstName = user.first_name;
+      else if (user?.name) data.firstName = user.name.split(' ')[0] || data.firstName;
+      else if (profile.firstName) data.firstName = profile.firstName;
+
+      if (user?.last_name) data.lastName = user.last_name;
+      else if (user?.name) data.lastName = user.name.split(' ').slice(1).join(' ') || data.lastName;
+      else if (profile.lastName) data.lastName = profile.lastName;
+
       if (user?.designation) data.designation = user.designation;
       return data;
     } catch (e) {
@@ -97,8 +145,9 @@ export default function TeacherProfile() {
   const [contactData, setContactData] = useState(() => {
     try {
       const saved = localStorage.getItem('qgenix_teacher_contactData');
-      const data = saved ? JSON.parse(saved) : initialContactData;
+      const data = saved ? JSON.parse(saved) : { ...initialContactData };
       if (user?.email) data.email = user.email;
+      if (user?.phone_number) data.phone = user.phone_number;
       return data;
     } catch (e) {
       return initialContactData;
@@ -115,6 +164,39 @@ export default function TeacherProfile() {
       setAvatarUrl(user.profile_picture);
     }
   }, [user]);
+
+  const persistProfileToBackend = async (fields) => {
+    try {
+      const token = user?.token;
+      if (token && !String(token).startsWith('mock-')) {
+        const res = await fetch(`${API_BASE}/api/auth/me/`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(fields)
+        });
+        if (res.ok) {
+          const updated = await res.json();
+          if (updateUser) {
+            updateUser({
+              first_name: updated.first_name,
+              last_name: updated.last_name,
+              name: `${updated.first_name || ''} ${updated.last_name || ''}`.trim() || updated.username,
+              phone_number: updated.phone_number,
+              designation: updated.designation,
+              profile_picture: updated.profile_picture
+            });
+          }
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn('Backend profile sync failed:', err);
+    }
+    return false;
+  };
 
   // Password fields
   const [currentPassword, setCurrentPassword] = useState('');
@@ -140,7 +222,7 @@ export default function TeacherProfile() {
   }, [personalData, contactData, avatarUrl]);
 
   // Save personal
-  const handleSavePersonal = (e) => {
+  const handleSavePersonal = async (e) => {
     e.preventDefault();
     setPersonalData({ ...tempPersonalData });
     localStorage.setItem('qgenix_teacher_personalData', JSON.stringify(tempPersonalData));
@@ -152,17 +234,34 @@ export default function TeacherProfile() {
       firstName: tempPersonalData.firstName,
       lastName: tempPersonalData.lastName
     }));
+    if (updateUser) {
+      updateUser({
+        first_name: tempPersonalData.firstName,
+        last_name: tempPersonalData.lastName,
+        name: `${tempPersonalData.firstName} ${tempPersonalData.lastName}`.trim(),
+        designation: tempPersonalData.designation
+      });
+    }
+    await persistProfileToBackend({
+      first_name: tempPersonalData.firstName,
+      last_name: tempPersonalData.lastName,
+      designation: tempPersonalData.designation
+    });
     triggerToast('Personal details updated successfully!');
   };
 
   // Save contact (Institutional email is immutable by faculty)
-  const handleSaveContact = (e) => {
+  const handleSaveContact = async (e) => {
     e.preventDefault();
     const lockedEmail = user?.email || contactData.email;
     const finalContact = { ...tempContactData, email: lockedEmail };
     setContactData(finalContact);
     localStorage.setItem('qgenix_teacher_contactData', JSON.stringify(finalContact));
     setIsEditingContact(false);
+    if (updateUser) {
+      updateUser({ phone_number: finalContact.phone });
+    }
+    await persistProfileToBackend({ phone_number: finalContact.phone });
     triggerToast('Contact details updated successfully!');
   };
 
@@ -172,23 +271,25 @@ export default function TeacherProfile() {
     if (file) {
       triggerToast('Uploading profile image...');
       const reader = new FileReader();
-      reader.onloadend = () => {
+      reader.onloadend = async () => {
         const base64String = reader.result;
         setAvatarUrl(base64String);
         setProfile(prev => ({ ...prev, avatarUrl: base64String }));
+        if (updateUser) updateUser({ profile_picture: base64String });
+        await persistProfileToBackend({ profile_picture: base64String });
         triggerToast('Profile photo updated successfully!');
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handlePhotoRemove = () => {
+  const handlePhotoRemove = async () => {
     setAvatarUrl(null);
     setProfile(prev => ({ ...prev, avatarUrl: null }));
+    if (updateUser) updateUser({ profile_picture: '' });
+    await persistProfileToBackend({ profile_picture: '' });
     triggerToast('Profile photo removed.');
   };
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
   // Save password securely & update credentials
   const handleSavePassword = async (e) => {
@@ -211,17 +312,17 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
       t.email?.toLowerCase() === teacherEmail.toLowerCase()
     );
 
-    // If recorded password exists, verify current password matches
+    // If recorded password exists in local fallback, verify current password matches
     if (currentTeacherRecord?.password && currentTeacherRecord.password !== currentPassword.trim()) {
       setPasswordError("Current password does not match our records.");
       return;
     }
 
-    // Attempt Django backend password change API
+    // Attempt Django backend password change API and verify response
     try {
       const token = user?.token;
-      if (token && !token.startsWith('mock-')) {
-        await fetch(`${API_BASE}/api/auth/change-password/`, {
+      if (token && !String(token).startsWith('mock-')) {
+        const res = await fetch(`${API_BASE}/api/auth/change-password/`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -233,9 +334,16 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
             confirm_password: confirmPassword.trim()
           })
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          setPasswordError(errData.error || errData.detail || 'Failed to update password. Please verify your current password.');
+          return;
+        }
       }
-    } catch (e) {
-      console.warn('Backend password update notice:', e);
+    } catch (err) {
+      console.warn('Backend password update error:', err);
+      setPasswordError('Could not connect to server to update password.');
+      return;
     }
 
     // Synchronize localStorage teacher credentials
@@ -373,7 +481,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
           </div>
 
           <p style={{ color: 'var(--text-secondary)', margin: '6px 0 0 0', fontSize: '0.9rem', fontWeight: 600 }}>
-            {personalData.designation} • {initialProfessionalData.department}
+            {personalData.designation} • {teacherDeptDisplay}
           </p>
           
           <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '12px' }}>
@@ -471,7 +579,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}
           >
             {/* Credentials profile details */}
             <Card title="Professional Credentials" icon={<Briefcase size={16} />}>
@@ -480,7 +588,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Faculty Teacher ID</span>
                   <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--text-primary)', fontFamily: 'monospace' }}>
-                    {initialProfessionalData.teacherId}
+                    {teacherIdDisplay}
                   </span>
                 </div>
 
@@ -522,34 +630,30 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
               </div>
             </Card>
 
-            {/* Courses Taught Summary Card */}
+            {/* Courses Taught Summary Card (DB-driven from Admin Allocations) */}
             <Card title="My Active Teaching Roles" icon={<BookOpen size={16} />}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
-                
-                <div style={{ padding: '12px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>CSE-301: Data Structures & Algorithms</span>
-                    <span style={{ fontSize: '0.7rem', background: 'rgba(139, 92, 246, 0.15)', color: 'var(--accent-primary)', padding: '2px 6px', borderRadius: '4px' }}>Batch 21</span>
+                {myTeachingRoles.length === 0 ? (
+                  <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem', border: '1px dashed var(--border-color)', borderRadius: '12px' }}>
+                    No course allocations assigned to your profile yet.
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>Venue: Room 302 • Class strength: 45 Students</span>
-                </div>
-
-                <div style={{ padding: '12px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>CSE-302: Database Management Systems</span>
-                    <span style={{ fontSize: '0.7rem', background: 'rgba(139, 92, 246, 0.15)', color: 'var(--accent-primary)', padding: '2px 6px', borderRadius: '4px' }}>Batch 21</span>
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>Venue: Room 405 • Class strength: 42 Students</span>
-                </div>
-
-                <div style={{ padding: '12px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>CSE-303: Computer Networks</span>
-                    <span style={{ fontSize: '0.7rem', background: 'rgba(139, 92, 246, 0.15)', color: 'var(--accent-primary)', padding: '2px 6px', borderRadius: '4px' }}>Batch 21</span>
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>Venue: Room 101 • Class strength: 38 Students</span>
-                </div>
-
+                ) : (
+                  myTeachingRoles.map((roleItem) => (
+                    <div key={roleItem.id} style={{ padding: '12px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>
+                          {roleItem.code}: {roleItem.name}
+                        </span>
+                        <span style={{ fontSize: '0.7rem', background: 'rgba(139, 92, 246, 0.15)', color: 'var(--accent-primary)', padding: '2px 6px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+                          {roleItem.batch} • {roleItem.section}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>
+                        Schedule: {roleItem.weeklyDays} • Cohort Strength: {roleItem.enrolledCount} Students
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </Card>
           </motion.div>
@@ -562,7 +666,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}
           >
             {/* Personal Details Roster Form */}
             <Card title="Personal Information">

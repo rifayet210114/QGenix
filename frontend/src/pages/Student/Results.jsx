@@ -690,7 +690,7 @@ export default function Results() {
           </Card>
 
           {/* DYNAMIC PERFORMANCE ANALYTICS CHARTS */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
             
             {/* Chart 1: Subject Proficiency Radar Chart */}
             <Card title="Subject-wise Competency (Student vs Cohort)">

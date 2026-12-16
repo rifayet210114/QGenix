@@ -68,33 +68,15 @@
   justify-content: center;
   align-items: center;
   text-align: center;
-  border-radius: 24px !important;
-  /* Dark navy gradient — gives the card depth with two transparent dark layers */
-  background: linear-gradient(
-    135deg,
-    rgba(13, 22, 48, 0.45) 0%,
-    rgba(9, 16, 38, 0.6) 100%
-  ) !important;
-  /* Glassmorphism core — blurs content behind the card and boosts saturation */
-  backdrop-filter: blur(40px) saturate(220%) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(220%) !important;
-  /* Subtle white border for glass edge visibility */
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 20px !important;
+  background: #1A1A1A !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   overflow: hidden;
-  /* Layered shadows:
-     1. Inset top highlight — simulates light hitting the top glass edge
-     2. Inset inner glow — subtle internal luminescence
-     3. Outer drop shadow — card float/elevation effect */
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.14),
-    inset 0 12px 24px rgba(255, 255, 255, 0.02),
-    0 20px 50px -12px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.65) !important;
 }
 
-/* Floating neon spotlight — a large, blurred radial gradient circle
-   positioned behind the CTA text content. Creates an ambient purple
-   glow effect that subtly pulses via the pulseSpotlight animation.
-   pointer-events: none ensures it doesn't block text selection or clicks. */
 .footer-cta-spotlight {
   position: absolute;
   top: 50%;
@@ -102,16 +84,15 @@
   transform: translate(-50%, -50%);
   width: 450px;
   height: 450px;
-  /* Purple-to-indigo radial gradient — fades to transparent at edges */
   background: radial-gradient(
     circle,
-    rgba(139, 92, 246, 0.18) 0%,   /* Core purple glow */
-    rgba(99, 102, 241, 0.05) 50%,   /* Indigo mid-ring */
-    transparent 80%                  /* Fades to nothing */
+    rgba(110, 159, 139, 0.1) 0%,
+    rgba(143, 184, 167, 0.03) 50%,
+    transparent 80%
   );
-  filter: blur(40px);               /* Heavy blur for soft, ambient feel */
-  pointer-events: none;             /* Click-through — purely decorative */
-  z-index: 0;                       /* Sits behind all CTA content */
+  filter: blur(40px);
+  pointer-events: none;
+  z-index: 0;
   animation: pulseSpotlight 15s ease-in-out infinite alternate;
 }
 
@@ -168,17 +149,17 @@
    Uses semi-transparent purple background with a matching border
    to create a subtle, branded tag. */
 .badge-accent {
-  background: rgba(139, 92, 246, 0.12) !important;
+  background: rgba(110, 159, 139, 0.14) !important;
   color: var(--accent-primary) !important;
-  border: 1px solid rgba(139, 92, 246, 0.25) !important;
+  border: 1px solid rgba(110, 159, 139, 0.28) !important;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;           /* Wide tracking for small caps look */
+  letter-spacing: 0.05em;
   font-size: 0.75rem;
   display: flex;
   align-items: center;
   padding: 6px 12px;
-  border-radius: 9999px;            /* Full pill shape */
+  border-radius: 9999px;
 }
 
 /* CTA buttons container — horizontal flex layout with even gap */
@@ -188,23 +169,19 @@
   justify-content: center;
 }
 
-/* Primary CTA button ("Get Started") — larger padding for visual prominence.
-   Uses a custom cubic-bezier easing for a springy, premium hover feel. */
+/* Primary CTA button ("Get Started") */
 .footer-btn-primary {
   padding: 14px 36px !important;
   font-size: 1rem !important;
   border-radius: 12px !important;
-  /* Springy easing curve — starts slow, overshoots slightly, settles */
-  transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1) !important;
+  transition: all 0.3s ease !important;
 }
 
-/* Primary button hover state — lifts up, scales slightly, and adds
-   a purple neon glow shadow for the "floating button" effect */
 .footer-btn-primary:hover {
-  transform: translateY(-3px) scale(1.02) !important;
+  transform: translateY(-2px) !important;
   box-shadow: 
-    0 0 25px rgba(139, 92, 246, 0.4),     /* Neon glow ring */
-    0 12px 30px -10px rgba(139, 92, 246, 0.3) !important; /* Depth shadow */
+    0 0 20px rgba(110, 159, 139, 0.28),
+    0 12px 30px -10px rgba(0, 0, 0, 0.45) !important;
 }
 
 /* Arrow icon inside the primary button — slides right on hover
@@ -536,111 +513,109 @@
    - Social icon hover fills become more opaque purple
    ========================================================================== */
 
-/* CTA card — frosted white glass with blue-tinted shadow instead of dark glass */
+/* CTA card — MOSS / SYSTEM Soft UI Ivory card */
 body.light-mode .footer-cta-card {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.35) 0%,
-    rgba(240, 246, 255, 0.5) 100%
-  ) !important;
-  backdrop-filter: blur(40px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  background: linear-gradient(145deg, #FAF8F4 0%, #F4F1EA 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.75),
-    0 16px 40px -12px rgba(100, 160, 220, 0.16) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -5px -5px 14px rgba(255, 255, 255, 0.85),
+    6px 8px 18px rgba(168, 162, 148, 0.28) !important;
 }
 
-/* CTA spotlight — more subtle indigo/blue tones for light backgrounds */
+/* CTA spotlight — subtle Sage glow */
 body.light-mode .footer-cta-spotlight {
   background: radial-gradient(
     circle,
-    rgba(99, 102, 241, 0.12) 0%,
-    rgba(100, 160, 220, 0.04) 50%,
+    rgba(140, 166, 134, 0.16) 0%,
+    rgba(167, 186, 158, 0.05) 50%,
     transparent 80%
   );
 }
 
-/* CTA title — dark text with a gradient from dark navy to semi-transparent navy */
+/* CTA title — Ink charcoal gradient */
 body.light-mode .footer-cta-title {
-  color: #0f172a;
-  background: linear-gradient(to bottom, #0f172a 60%, rgba(15, 23, 42, 0.75));
+  color: #1F2421;
+  background: linear-gradient(to bottom, #1F2421 60%, #24462E);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-/* Logo and column titles — dark navy instead of white */
+/* Logo and column titles — Ink charcoal */
 body.light-mode .logo-text,
 body.light-mode .footer-col-title {
-  color: #0f172a;
+  color: #1F2421;
 }
 
-/* Secondary button — solid white fill with dark text for light mode */
+/* Secondary button — Ivory tactile button */
 body.light-mode .footer-btn-secondary {
-  background: rgba(255, 255, 255, 0.6) !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  color: #0f172a !important;
+  background: #F7F5F0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: -3px -3px 8px rgba(255, 255, 255, 0.85), 4px 5px 12px rgba(168, 162, 148, 0.26) !important;
+  color: #1F2421 !important;
 }
 
 body.light-mode .footer-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.9) !important;
-  border-color: rgba(0, 0, 0, 0.15) !important;
+  background: #FCFBF8 !important;
+  border-color: rgba(36, 70, 46, 0.2) !important;
+  color: #24462E !important;
 }
 
-/* Social icon buttons — use dark-toned borders instead of white-toned */
+/* Social icon buttons — Ivory tactile surface */
 body.light-mode .social-icon-btn {
-  background: rgba(0, 0, 0, 0.02);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: #F7F5F0;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: -2px -2px 6px rgba(255, 255, 255, 0.85), 2px 3px 8px rgba(168, 162, 148, 0.22);
 }
 
-/* Social icon hover — more opaque indigo fill for better contrast on light bg */
+/* Social icon hover — Forest fill */
 body.light-mode .social-icon-btn:hover {
-  color: #ffffff;
-  background: rgba(99, 102, 241, 0.75);
-  border-color: rgba(99, 102, 241, 0.9);
-  box-shadow: 
-    0 0 15px rgba(99, 102, 241, 0.25),
-    0 4px 12px rgba(99, 102, 241, 0.15);
+  color: #FAF8F4;
+  background: #24462E;
+  border-color: #24462E;
+  box-shadow: 0 4px 12px rgba(36, 70, 46, 0.25);
 }
 
-/* Navigation link hover — indigo instead of white for readability on light bg */
+/* Navigation link hover — Forest green */
 body.light-mode .footer-link-item:hover {
-  color: #4f46e5 !important;
+  color: #24462E !important;
 }
 
-/* Trust divider — uses dark-toned gradient center instead of white */
+/* Trust divider — subtle warm hairline */
 body.light-mode .trust-divider {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 0, 0, 0.06) 50%,
+    rgba(31, 36, 33, 0.08) 50%,
     transparent 100%
   );
 }
 
-/* Trust badge hover — indigo text glow instead of purple/white */
+/* Trust badge hover — Forest accent */
 body.light-mode .trust-item:hover {
-  color: #4f46e5;
-  text-shadow: 0 0 8px rgba(99, 102, 241, 0.15);
+  color: #24462E;
+  text-shadow: none;
 }
 
-/* Bottom bar border — uses dark-toned border instead of white */
+/* Bottom bar border */
 body.light-mode .footer-bottom-bar {
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-top: 1px solid rgba(31, 36, 33, 0.07);
 }
 
-/* Tagline gradient — dark navy to secondary instead of white to secondary */
+/* Tagline gradient — Ink to Forest */
 body.light-mode .footer-tagline {
-  background: linear-gradient(90deg, #0f172a, var(--text-secondary));
+  background: linear-gradient(90deg, #1F2421, #24462E);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-/* Legal link hover — matches the indigo accent used throughout light mode */
+/* Legal link hover — Forest */
 body.light-mode .legal-link:hover {
-  color: #4f46e5 !important;
+  color: #24462E !important;
 }
 
 
