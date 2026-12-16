@@ -1942,6 +1942,346 @@ html body:not(.light-mode) select option {
   }
 }
 
+/* =========================================================================
+   SECTION 29 — MODERN VIBRANT LANDING PAGE COLOR PALETTE (.landing-page)
+   =========================================================================
+   Scoped exclusively to .landing-page so Admin/Teacher/Student dashboards
+   retain their clean matte/soft-UI themes untouched while the public home
+   page features rich, eye-catching Aurora SaaS gradients in Dark & Light modes.
+   ========================================================================= */
+
+/* ----- Dark Mode Landing Page (Deep Cosmic Midnight + Cyan/Violet Wave + Emerald CTA) ----- */
+html body:not(.light-mode) .landing-page {
+  --accent-primary: #22D3EE;
+  --accent-secondary: #A855F7;
+  --accent-success: #10B981;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+}
+
+html body .landing-page .bg-system-container {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+}
+
+html body:not(.light-mode) .landing-page .bg-system-container {
+  background-color: #040917 !important;
+  background-image:
+    radial-gradient(ellipse 65% 50% at 12% 72%, rgba(6, 182, 212, 0.2) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 50% at 88% 58%, rgba(139, 92, 246, 0.24) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 40% at 50% 10%, rgba(14, 165, 233, 0.12) 0%, transparent 65%),
+    linear-gradient(170deg, #040917 0%, #071329 52%, #090D1F 100%) !important;
+}
+
+html body:not(.light-mode) .landing-page .glow-orb-purple {
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.32) 0%, rgba(168, 85, 247, 0.1) 60%, transparent 100%) !important;
+  opacity: 0.85 !important;
+}
+
+html body:not(.light-mode) .landing-page .glow-orb-indigo {
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.26) 0%, rgba(34, 211, 238, 0.08) 60%, transparent 100%) !important;
+  opacity: 0.78 !important;
+}
+
+html body:not(.light-mode) .landing-page .glow-orb-cyan {
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.28) 0%, rgba(56, 189, 248, 0.08) 60%, transparent 100%) !important;
+  opacity: 0.82 !important;
+}
+
+html body:not(.light-mode) .landing-page .cinematic-vignette {
+  background: radial-gradient(circle, transparent 45%, rgba(4, 9, 23, 0.68) 100%) !important;
+}
+
+html body:not(.light-mode) .landing-page .landing-header {
+  background: rgba(4, 9, 23, 0.6);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14) !important;
+}
+
+html body:not(.light-mode) .landing-page .landing-brand-icon svg {
+  color: #2DD4BF !important;
+  filter: drop-shadow(0 0 10px rgba(45, 212, 191, 0.55));
+}
+
+html body:not(.light-mode) .landing-page .hero-spotlight {
+  background: radial-gradient(
+    ellipse,
+    rgba(34, 211, 238, 0.18) 0%,
+    rgba(139, 92, 246, 0.16) 45%,
+    transparent 75%
+  ) !important;
+}
+
+html body:not(.light-mode) .landing-page .text-gradient {
+  background: linear-gradient(90deg, #22D3EE 0%, #38BDF8 42%, #A855F7 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  background-clip: text !important;
+}
+
+html body:not(.light-mode) .landing-page .hero-cta-primary,
+html body:not(.light-mode) .landing-page .footer-btn-primary {
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%) !important;
+  border: 1px solid rgba(52, 211, 153, 0.35) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 24px -4px rgba(16, 185, 129, 0.45), 0 0 18px rgba(16, 185, 129, 0.22) !important;
+}
+
+html body:not(.light-mode) .landing-page .hero-cta-primary:hover,
+html body:not(.light-mode) .landing-page .footer-btn-primary:hover {
+  background: linear-gradient(135deg, #34D399 0%, #10B981 100%) !important;
+  box-shadow: 0 12px 30px -4px rgba(16, 185, 129, 0.58), 0 0 24px rgba(52, 211, 153, 0.32) !important;
+}
+
+html body:not(.light-mode) .landing-page .hero-cta-secondary,
+html body:not(.light-mode) .landing-page .footer-btn-secondary {
+  background: rgba(15, 23, 42, 0.55) !important;
+  border: 1px solid rgba(148, 163, 184, 0.32) !important;
+  color: #F8FAFC !important;
+}
+
+html body:not(.light-mode) .landing-page .hero-cta-secondary:hover,
+html body:not(.light-mode) .landing-page .footer-btn-secondary:hover {
+  background: rgba(34, 211, 238, 0.12) !important;
+  border-color: rgba(34, 211, 238, 0.55) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 20px rgba(34, 211, 238, 0.2) !important;
+}
+
+html body:not(.light-mode) .landing-page .landing-feature-card {
+  background: rgba(10, 17, 36, 0.72) !important;
+  backdrop-filter: blur(22px) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 36px -10px rgba(0, 0, 0, 0.7) !important;
+}
+
+html body:not(.light-mode) .landing-page .landing-card-ai:hover {
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 18px 40px -10px rgba(56, 189, 248, 0.24) !important;
+}
+
+html body:not(.light-mode) .landing-page .landing-card-analytics:hover {
+  border-color: rgba(168, 85, 247, 0.55) !important;
+  box-shadow: 0 18px 40px -10px rgba(168, 85, 247, 0.26) !important;
+}
+
+html body:not(.light-mode) .landing-page .landing-card-monitor:hover {
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  box-shadow: 0 18px 40px -10px rgba(16, 185, 129, 0.24) !important;
+}
+
+html body:not(.light-mode) .landing-page .landing-icon-ai {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.35), rgba(14, 165, 233, 0.25)) !important;
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+}
+html body:not(.light-mode) .landing-page .landing-icon-ai svg { color: #38BDF8 !important; }
+
+html body:not(.light-mode) .landing-page .landing-icon-analytics {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.35), rgba(168, 85, 247, 0.25)) !important;
+  border-color: rgba(168, 85, 247, 0.5) !important;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.25);
+}
+html body:not(.light-mode) .landing-page .landing-icon-analytics svg { color: #C084FC !important; }
+
+html body:not(.light-mode) .landing-page .landing-icon-monitor {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.24)) !important;
+  border-color: rgba(16, 185, 129, 0.5) !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
+}
+html body:not(.light-mode) .landing-page .landing-icon-monitor svg { color: #34D399 !important; }
+
+html body:not(.light-mode) .landing-page .footer-cta-card {
+  background: linear-gradient(135deg, rgba(10, 17, 36, 0.85) 0%, rgba(13, 21, 44, 0.92) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 50px -12px rgba(0, 0, 0, 0.72) !important;
+}
+
+html body:not(.light-mode) .landing-page .footer-cta-spotlight {
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.2) 0%, rgba(139, 92, 246, 0.14) 45%, transparent 80%) !important;
+}
+
+html body:not(.light-mode) .landing-page .badge-accent {
+  background: rgba(34, 211, 238, 0.14) !important;
+  color: #22D3EE !important;
+  border-color: rgba(34, 211, 238, 0.32) !important;
+}
+
+html body:not(.light-mode) .landing-page .footer-link-item:hover,
+html body:not(.light-mode) .landing-page .trust-item:hover,
+html body:not(.light-mode) .landing-page .legal-link:hover {
+  color: #22D3EE !important;
+}
+
+html body:not(.light-mode) .landing-page .social-icon-btn:hover {
+  background: linear-gradient(135deg, #10B981, #0EA5E9) !important;
+  border-color: #22D3EE !important;
+}
+
+/* ----- Light Mode Landing Page (Luminous Sunlit Mint, Azure & Royal Violet SaaS) ----- */
+html body.light-mode .landing-page {
+  --accent-primary: #0D9488;
+  --accent-secondary: #0284C7;
+  --accent-success: #059669;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+}
+
+html body.light-mode .landing-page .bg-system-container {
+  background-color: #F8FAFC !important;
+  background-image:
+    radial-gradient(ellipse 60% 45% at 15% 12%, rgba(16, 185, 129, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 45% at 85% 18%, rgba(56, 189, 248, 0.18) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 50% at 50% 85%, rgba(139, 92, 246, 0.14) 0%, transparent 65%),
+    linear-gradient(160deg, #F8FAFC 0%, #ECFDF5 36%, #EFF6FF 70%, #F5F3FF 100%) !important;
+}
+
+html body.light-mode .landing-page .glow-orb-purple {
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.22) 0%, rgba(196, 181, 253, 0.08) 65%, transparent 100%) !important;
+  opacity: 0.7 !important;
+}
+
+html body.light-mode .landing-page .glow-orb-indigo {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.2) 0%, rgba(167, 243, 208, 0.08) 65%, transparent 100%) !important;
+  opacity: 0.65 !important;
+}
+
+html body.light-mode .landing-page .glow-orb-cyan {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(186, 230, 253, 0.08) 65%, transparent 100%) !important;
+  opacity: 0.7 !important;
+}
+
+html body.light-mode .landing-page .landing-header {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(14, 165, 233, 0.14) !important;
+}
+
+html body.light-mode .landing-page .landing-brand-icon svg {
+  color: #0D9488 !important;
+}
+
+html body.light-mode .landing-page .text-gradient {
+  background: linear-gradient(120deg, #059669 0%, #0284C7 52%, #7C3AED 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  background-clip: text !important;
+}
+
+html body.light-mode .landing-page .hero-cta-primary,
+html body.light-mode .landing-page .footer-btn-primary {
+  background: linear-gradient(135deg, #059669 0%, #0D9488 48%, #0284C7 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10px 26px -6px rgba(13, 148, 136, 0.42), 0 4px 12px rgba(2, 132, 199, 0.2) !important;
+}
+
+html body.light-mode .landing-page .hero-cta-primary:hover,
+html body.light-mode .landing-page .footer-btn-primary:hover {
+  background: linear-gradient(135deg, #047857 0%, #0F766E 48%, #0369A1 100%) !important;
+  box-shadow: 0 14px 32px -6px rgba(2, 132, 199, 0.45), 0 0 24px rgba(16, 185, 129, 0.25) !important;
+}
+
+html body.light-mode .landing-page .hero-cta-secondary,
+html body.light-mode .landing-page .footer-btn-secondary {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(14, 165, 233, 0.22) !important;
+  color: #0F172A !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+}
+
+html body.light-mode .landing-page .hero-cta-secondary:hover,
+html body.light-mode .landing-page .footer-btn-secondary:hover {
+  background: #FFFFFF !important;
+  border-color: rgba(2, 132, 199, 0.45) !important;
+  color: #0284C7 !important;
+  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.14) !important;
+}
+
+html body.light-mode .landing-page .landing-feature-card {
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+html body.light-mode .landing-page .landing-card-ai:hover {
+  border-color: rgba(2, 132, 199, 0.4) !important;
+  box-shadow: 0 18px 40px -12px rgba(2, 132, 199, 0.18) !important;
+}
+
+html body.light-mode .landing-page .landing-card-analytics:hover {
+  border-color: rgba(124, 58, 237, 0.4) !important;
+  box-shadow: 0 18px 40px -12px rgba(124, 58, 237, 0.18) !important;
+}
+
+html body.light-mode .landing-page .landing-card-monitor:hover {
+  border-color: rgba(5, 150, 105, 0.4) !important;
+  box-shadow: 0 18px 40px -12px rgba(5, 150, 105, 0.18) !important;
+}
+
+html body.light-mode .landing-page .landing-icon-ai {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.14)) !important;
+  border-color: rgba(14, 165, 233, 0.3) !important;
+}
+html body.light-mode .landing-page .landing-icon-ai svg { color: #0284C7 !important; }
+
+html body.light-mode .landing-page .landing-icon-analytics {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(236, 72, 153, 0.12)) !important;
+  border-color: rgba(124, 58, 237, 0.3) !important;
+}
+html body.light-mode .landing-page .landing-icon-analytics svg { color: #7C3AED !important; }
+
+html body.light-mode .landing-page .landing-icon-monitor {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(13, 148, 136, 0.14)) !important;
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+html body.light-mode .landing-page .landing-icon-monitor svg { color: #059669 !important; }
+
+html body.light-mode .landing-page .footer-cta-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(236, 253, 245, 0.85) 50%, rgba(239, 246, 255, 0.9) 100%) !important;
+  border: 1px solid rgba(14, 165, 233, 0.22) !important;
+  box-shadow: 0 20px 44px -12px rgba(2, 132, 199, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+html body.light-mode .landing-page .footer-cta-spotlight {
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.16) 0%, rgba(16, 185, 129, 0.12) 45%, transparent 80%) !important;
+}
+
+html body.light-mode .landing-page .badge-accent {
+  background: rgba(13, 148, 136, 0.12) !important;
+  color: #0D9488 !important;
+  border-color: rgba(13, 148, 136, 0.28) !important;
+}
+
+html body.light-mode .landing-page .footer-cta-title,
+html body.light-mode .landing-page .footer-tagline {
+  background: linear-gradient(120deg, #0F172A 0%, #0284C7 65%, #059669 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  background-clip: text !important;
+}
+
+html body.light-mode .landing-page .footer-link-item:hover,
+html body.light-mode .landing-page .trust-item:hover,
+html body.light-mode .landing-page .legal-link:hover {
+  color: #0284C7 !important;
+}
+
+html body.light-mode .landing-page .social-icon-btn:hover {
+  background: linear-gradient(135deg, #059669, #0284C7) !important;
+  border-color: #0284C7 !important;
+}
+
 
 
 

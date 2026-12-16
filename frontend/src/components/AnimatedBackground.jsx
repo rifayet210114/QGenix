@@ -40,11 +40,12 @@ import './AnimatedBackground.css';
  *     <canvas>                       ← JS-driven particles, nodes, waves
  *     <div.cinematic-vignette>       ← Edge darkening overlay
  */
-export default function AnimatedBackground() {
+export default function AnimatedBackground({ variant = 'default' }) {
   // Ref to the outermost container div (used for potential future sizing logic)
   const containerRef = useRef(null);
   // Ref to the <canvas> element where all JS-driven animation is painted
   const canvasRef = useRef(null);
+  const isLanding = variant === 'landing';
 
   // ── Main animation effect ────────────────────────────────────────────────
   // Runs once on mount; sets up canvas, event listeners, entity pools, and
@@ -201,36 +202,76 @@ export default function AnimatedBackground() {
       ctx.clearRect(0, 0, width, height);
 
       // ── LAYER 1: Sine Waves (drawn first — behind everything else) ────
-      waves.forEach((wave) => {
-        wave.phase += wave.speed; // Advance the wave's scroll position
-        ctx.beginPath();
-        ctx.moveTo(0, height);   // Start at bottom-left corner
-        
-        // Trace the sine curve across the full width (step = 10px for perf)
-        for (let x = 0; x <= width; x += 10) {
-          const y = height - 120 + Math.sin(x * wave.frequency + wave.phase) * wave.amplitude;
-          ctx.lineTo(x, y);
-        }
-        
-        ctx.lineTo(width, height); // Close to bottom-right corner
-        ctx.closePath();
-        ctx.fillStyle = wave.color(isLightMode); // Theme-aware color
-        ctx.fill();
-      });
+      if (isLanding && !isLightMode) {
+        // Sweeping glowing Cyan -> Royal Violet ribbon waves matching Landing aesthetic
+        const waveGrad = ctx.createLinearGradient(0, 0, width, 0);
+        waveGrad.addColorStop(0, 'rgba(34, 211, 238, 0.18)');
+        waveGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.10)');
+        waveGrad.addColorStop(1, 'rgba(139, 92, 246, 0.18)');
+
+        const crestGrad = ctx.createLinearGradient(0, 0, width, 0);
+        crestGrad.addColorStop(0, 'rgba(34, 211, 238, 0.72)');
+        crestGrad.addColorStop(0.5, 'rgba(59, 130, 246, 0.52)');
+        crestGrad.addColorStop(1, 'rgba(168, 85, 247, 0.72)');
+
+        waves.forEach((wave, idx) => {
+          wave.phase += wave.speed * 1.15;
+          const baseHeight = idx === 0 ? height * 0.50 : idx === 1 ? height * 0.62 : height * 0.74;
+          const amp = idx === 0 ? 52 : idx === 1 ? 34 : 22;
+
+          ctx.beginPath();
+          for (let x = 0; x <= width; x += 10) {
+            const y = baseHeight + Math.sin(x * (wave.frequency * 0.65) + wave.phase) * amp;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          // Glowing ribbon crest stroke
+          ctx.save();
+          ctx.strokeStyle = crestGrad;
+          ctx.lineWidth = idx === 0 ? 2 : 1.2;
+          ctx.globalAlpha = idx === 0 ? 0.85 : 0.45;
+          ctx.shadowBlur = idx === 0 ? 18 : 10;
+          ctx.shadowColor = 'rgba(56, 189, 248, 0.65)';
+          ctx.stroke();
+          ctx.restore();
+
+          // Soft aurora fill beneath the crest
+          ctx.lineTo(width, height);
+          ctx.lineTo(0, height);
+          ctx.closePath();
+          ctx.fillStyle = waveGrad;
+          ctx.globalAlpha = idx === 0 ? 0.45 : 0.25;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        });
+      } else {
+        waves.forEach((wave) => {
+          wave.phase += wave.speed; // Advance the wave's scroll position
+          ctx.beginPath();
+          ctx.moveTo(0, height);   // Start at bottom-left corner
+          
+          // Trace the sine curve across the full width (step = 10px for perf)
+          for (let x = 0; x <= width; x += 10) {
+            const y = height - 120 + Math.sin(x * wave.frequency + wave.phase) * wave.amplitude;
+            ctx.lineTo(x, y);
+          }
+          
+          ctx.lineTo(width, height); // Close to bottom-right corner
+          ctx.closePath();
+          ctx.fillStyle = wave.color(isLightMode); // Theme-aware color
+          ctx.fill();
+        });
+      }
 
       // ── LAYER 2: Neural Network (nodes + proximity connections) ────────
 
       // 2a. Draw connection lines between nearby nodes
-      const connectionDist = 135; // Max pixel distance to draw a line
+      const connectionDist = isLanding && !isLightMode ? 155 : 135; // Max pixel distance to draw a line
 
-      // Line opacity multiplier — light mode uses higher values so the
-      // soft sky-blue lines are visible against the bright background;
-      // dark mode keeps them subtler to avoid overwhelming the neon glow.
-      const lineAlphaMultiplier = isLightMode ? 0.18 : 0.12;
+      // Line opacity multiplier
+      const lineAlphaMultiplier = isLightMode ? 0.18 : (isLanding ? 0.24 : 0.12);
 
       // Primary RGB color string used for both lines AND node fills.
-      // Light mode: soft Sage (140, 166, 134) matching MOSS palette
-      // Dark mode:  subtle neutral ash/coral (163, 163, 163) matching Carbon Matte theme
       const primaryColor = isLightMode ? '140, 166, 134' : '163, 163, 163';
 
       // O(n²) pairwise distance check — acceptable because n ≤ 65
@@ -249,8 +290,13 @@ export default function AnimatedBackground() {
             ctx.beginPath();
             ctx.moveTo(nodeA.x, nodeA.y);
             ctx.lineTo(nodeB.x, nodeB.y);
-            ctx.strokeStyle = `rgba(${primaryColor}, ${alpha})`;
-            ctx.lineWidth = 0.75;
+            if (isLanding && !isLightMode) {
+              const t = ((nodeA.x + nodeB.x) * 0.5) / Math.max(width, 1);
+              ctx.strokeStyle = t < 0.5 ? `rgba(56, 189, 248, ${alpha})` : `rgba(167, 139, 250, ${alpha})`;
+            } else {
+              ctx.strokeStyle = `rgba(${primaryColor}, ${alpha})`;
+            }
+            ctx.lineWidth = isLanding && !isLightMode ? 0.85 : 0.75;
             ctx.stroke();
           }
         }
@@ -298,6 +344,14 @@ export default function AnimatedBackground() {
           ctx.fillStyle = `rgba(167, 186, 158, ${Math.min(node.alpha + 0.15, 0.65)})`;
           ctx.shadowBlur  = 6;
           ctx.shadowColor = 'rgba(140, 166, 134, 0.35)';
+        } else if (isLanding) {
+          // Landing Dark Mode: cosmic cyan-to-violet constellation stars
+          const isLeft = node.x < width * 0.5;
+          ctx.fillStyle = isLeft
+            ? `rgba(103, 232, 249, ${Math.min(node.alpha + 0.25, 0.9)})`
+            : `rgba(196, 181, 253, ${Math.min(node.alpha + 0.25, 0.9)})`;
+          ctx.shadowBlur  = 8;
+          ctx.shadowColor = isLeft ? 'rgba(34, 211, 238, 0.7)' : 'rgba(167, 139, 250, 0.7)';
         } else {
           // Dark mode: subtle eye-soothing sage nodes
           ctx.fillStyle = `rgba(110, 159, 139, ${node.alpha * 0.45})`;
@@ -341,6 +395,14 @@ export default function AnimatedBackground() {
             ctx.shadowBlur  = 10;
             ctx.shadowColor = 'rgba(140, 166, 134, 0.3)';
           }
+        } else if (isLanding) {
+          // Landing Dark Mode: bright twinkling starlight dust
+          const isCyan = p.x < width * 0.5;
+          ctx.fillStyle   = isCyan
+            ? `rgba(165, 243, 252, ${Math.min(p.alpha * 2.1, 0.85)})`
+            : `rgba(221, 214, 254, ${Math.min(p.alpha * 2.1, 0.85)})`;
+          ctx.shadowBlur  = 6;
+          ctx.shadowColor = isCyan ? 'rgba(34, 211, 238, 0.55)' : 'rgba(168, 85, 247, 0.55)';
         } else {
           // Dark mode: simple white glowing dots
           ctx.fillStyle   = `rgba(255, 255, 255, ${p.alpha})`;
@@ -368,7 +430,7 @@ export default function AnimatedBackground() {
       window.removeEventListener('resize', handleResize);
       cancelAnimationFrame(animationFrameId);
     };
-  }, []); // Empty dependency array → runs once on mount
+  }, [isLanding]); // Re-bind animation style if variant prop changes
 
   // ══════════════════════════════════════════════════════════════════════════
   //  JSX — Layered background structure

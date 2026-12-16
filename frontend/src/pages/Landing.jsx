@@ -8,16 +8,18 @@ import Footer from '../components/Footer';
 
 export default function Landing() {
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', width: '100%', overflow: 'hidden' }}>
+    <div className="landing-page" style={{ position: 'relative', minHeight: '100vh', width: '100%', overflow: 'hidden' }}>
       {/* Background Animated Layer */}
-      <AnimatedBackground />
+      <AnimatedBackground variant="landing" />
 
       {/* Page Content Container */}
       <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
         {/* Header */}
-        <header className="public-header">
+        <header className="public-header landing-header">
           <div className="flex items-center gap-2">
-            <BrainCircuit color="var(--accent-primary)" size={32} />
+            <span className="landing-brand-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <BrainCircuit color="var(--accent-primary)" size={32} />
+            </span>
             <h2 style={{ margin: 0, fontWeight: 700, letterSpacing: '-0.02em' }}>QGenix</h2>
           </div>
           <div className="flex items-center gap-4" style={{ flexWrap: 'wrap', gap: '10px' }}>
@@ -49,22 +51,22 @@ export default function Landing() {
           
           {/* Features Grid */}
           <div id="features" className="grid grid-cols-1 md:grid-cols-3 gap-8" style={{ marginTop: '100px', width: '100%', maxWidth: '1200px', textAlign: 'left', zIndex: 5 }}>
-            <Card className="premium-card animate-fade-in" style={{ animationDelay: '0.3s' }}>
-              <div style={{ background: 'rgba(99, 102, 241, 0.12)', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
+            <Card className="premium-card landing-feature-card landing-card-ai animate-fade-in" style={{ animationDelay: '0.3s' }}>
+              <div className="landing-feature-icon landing-icon-ai" style={{ background: 'rgba(99, 102, 241, 0.12)', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
                 <BrainCircuit color="var(--accent-primary)" size={24} />
               </div>
               <h3 style={{ marginBottom: '12px', fontWeight: 600 }}>AI Question Generation</h3>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6 }}>Upload any PDF or DOCX file and instantly generate comprehensive exams with diverse question types using our advanced AI.</p>
             </Card>
-            <Card className="premium-card animate-fade-in" style={{ animationDelay: '0.4s' }}>
-              <div style={{ background: 'rgba(139, 92, 246, 0.12)', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', border: '1px solid rgba(139, 92, 246, 0.2)' }}>
+            <Card className="premium-card landing-feature-card landing-card-analytics animate-fade-in" style={{ animationDelay: '0.4s' }}>
+              <div className="landing-feature-icon landing-icon-analytics" style={{ background: 'rgba(139, 92, 246, 0.12)', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', border: '1px solid rgba(139, 92, 246, 0.2)' }}>
                 <BarChart3 color="var(--accent-secondary)" size={24} />
               </div>
               <h3 style={{ marginBottom: '12px', fontWeight: 600 }}>Smart Result Analytics</h3>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6 }}>Move beyond generic grades. Track student performance at the micro-topic level with detailed radar charts and insights.</p>
             </Card>
-            <Card className="premium-card animate-fade-in" style={{ animationDelay: '0.5s' }}>
-              <div style={{ background: 'rgba(16, 185, 129, 0.12)', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+            <Card className="premium-card landing-feature-card landing-card-monitor animate-fade-in" style={{ animationDelay: '0.5s' }}>
+              <div className="landing-feature-icon landing-icon-monitor" style={{ background: 'rgba(16, 185, 129, 0.12)', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
                 <Clock color="var(--accent-success)" size={24} />
               </div>
               <h3 style={{ marginBottom: '12px', fontWeight: 600 }}>Study Monitoring</h3>

@@ -33,8 +33,7 @@ import {
   KeyRound, 
   Lock, 
   Cpu, 
-  ArrowRight,
-  Sparkles
+  ArrowRight
 } from 'lucide-react';
 
 // Component-specific styles (glassmorphism, gradients, light/dark mode)
@@ -75,12 +74,6 @@ export default function Footer() {
           
           {/* CTA content container — sits above the spotlight (z-index: 2) */}
           <div className="footer-cta-content">
-            {/* Accent badge — small pill-shaped label at top of CTA */}
-            <div className="badge badge-accent mb-4">
-              <Sparkles size={12} className="mr-1" />
-              <span>Next-Gen Academic Hub</span>
-            </div>
-            
             {/* Main CTA headline — uses gradient text (white to semi-transparent)
                 for a premium fading text effect */}
             <h2 className="footer-cta-title">
@@ -297,9 +290,12 @@ export default function Footer() {
         Wraps to a centered column layout on mobile (≤640px).
       */}
       <div className="footer-bottom-bar">
-        {/* Copyright — dynamically shows the current year (hardcoded 2026) */}
-        <div className="footer-copyright">
-          © 2026 QGenix. All rights reserved.
+        {/* Copyright & Creators */}
+        <div className="footer-copyright" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <span>© 2026 QGenix. All rights reserved.</span>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+            Developed by <strong style={{ color: 'var(--text-primary)' }}>Rifayet Hossain</strong> &amp; <strong style={{ color: 'var(--text-primary)' }}>Tahmid Ahmed Fardin</strong>
+          </span>
         </div>
 
         {/* Tagline — uses CSS gradient text (white → secondary color) for a
