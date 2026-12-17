@@ -47,6 +47,8 @@ import DashboardLayout from './layouts/DashboardLayout';
 import Landing from './pages/Landing';         // Marketing / hero landing page
 import Login from './pages/Auth/Login';        // Authentication / login form
 import GetStarted from './pages/GetStarted';  // Pricing & free-trial page
+import PaymentCheckout from './pages/PaymentCheckout';
+import PaymentResult from './pages/PaymentResult';
 
 // ==================== ADMIN PAGES ====================
 // Pages for system administrators
@@ -204,6 +206,8 @@ function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/get-started" element={<GetStarted />} />
+          <Route path="/payment-checkout" element={<PaymentCheckout />} />
+          <Route path="/payment-result" element={<PaymentResult />} />
 
           {/* ==================== ADMIN ROUTES (PROTECTED VIA AdminRoute) ==================== */}
           {/* Parent route renders the DashboardLayout with admin-specific

@@ -10,14 +10,15 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Check, X, ChevronDown, ChevronUp,
-  Zap, Shield, Crown, ArrowRight, Gift, Clock
+  Zap, Shield, Crown, ArrowRight, Gift, Clock, CreditCard, ShieldCheck
 } from 'lucide-react';
 import AnimatedBackground from '../components/AnimatedBackground';
 import ThemeToggle from '../components/ThemeToggle';
 import QGenixLogo from '../components/QGenixLogo';
+import { API_BASE } from '../config';
 
 // ── Pricing tier data ──────────────────────────────────────
 const plans = [
@@ -157,7 +158,57 @@ function FaqItem({ q, a }) {
 
 // ── Main Component ─────────────────────────────────────────
 export default function GetStarted() {
+  const navigate = useNavigate();
   const [yearly, setYearly] = useState(false);
+  const [checkoutPlan, setCheckoutPlan] = useState(null);
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [institutionName, setInstitutionName] = useState('');
+  const [phone, setPhone] = useState('01700000000');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+
+  const openCheckout = (plan) => {
+    setCheckoutPlan(plan);
+    setCheckoutError('');
+  };
+
+  const handleCheckoutSubmit = async (e) => {
+    e.preventDefault();
+    if (!checkoutPlan) return;
+    setCheckoutLoading(true);
+    setCheckoutError('');
+
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/payment/init/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer_name: customerName.trim(),
+          customer_email: customerEmail.trim(),
+          institution_name: institutionName.trim() || 'Academic Institution',
+          phone: phone.trim() || '01700000000',
+          plan_id: checkoutPlan.id,
+          billing_cycle: yearly ? 'Yearly' : 'Monthly',
+          frontend_origin: window.location.origin
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.gateway_url) {
+        throw new Error(data.error || 'Could not start payment session.');
+      }
+      if (data.mode === 'sslcommerz') {
+        window.location.href = data.gateway_url;
+      } else {
+        const parsed = new URL(data.gateway_url, window.location.origin);
+        navigate(`${parsed.pathname}${parsed.search}`);
+      }
+    } catch (err) {
+      setCheckoutError(err.message || 'Payment initialization failed.');
+    } finally {
+      setCheckoutLoading(false);
+    }
+  };
 
   return (
     <div style={{ position: 'relative', minHeight: '100vh', width: '100%', overflow: 'hidden' }}>
@@ -263,17 +314,18 @@ export default function GetStarted() {
                 ))}
               </div>
 
-              <Link
-                to="/login"
+              <button
+                type="button"
+                onClick={() => openCheckout(plans[1])}
                 className="btn btn-primary"
                 style={{
                   padding: '14px 40px', fontSize: '1.05rem', fontWeight: 700,
                   borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '8px',
-                  boxShadow: '0 0 30px rgba(139,92,246,0.45)',
+                  boxShadow: '0 0 30px rgba(139,92,246,0.45)', cursor: 'pointer'
                 }}
               >
-                Claim Free Trial <ArrowRight size={18} />
-              </Link>
+                Claim Free Trial / Subscribe <ArrowRight size={18} />
+              </button>
 
               <p style={{ marginTop: '14px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 Trial automatically converts to Starter (free) plan after 15 days — no surprises.
@@ -339,7 +391,7 @@ export default function GetStarted() {
               marginBottom: '72px',
             }}>
               {plans.map(plan => (
-                <PricingCard key={plan.id} plan={plan} yearly={yearly} />
+                <PricingCard key={plan.id} plan={plan} yearly={yearly} onSelect={() => openCheckout(plan)} />
               ))}
             </div>
 
@@ -376,6 +428,110 @@ export default function GetStarted() {
 
       </div>
 
+      {/* ── Checkout Modal (SSLCommerz / Free Sandbox) ───── */}
+      {checkoutPlan && (
+        <div
+          onClick={() => !checkoutLoading && setCheckoutPlan(null)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1000,
+            background: 'rgba(6, 12, 24, 0.72)', backdropFilter: 'blur(8px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="glass-panel"
+            style={{
+              width: '100%', maxWidth: '480px', borderRadius: '20px',
+              padding: '28px', border: '1px solid var(--border-color)',
+              boxShadow: '0 24px 64px rgba(0,0,0,0.45)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+              <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '3px 10px', borderRadius: '999px', background: 'rgba(16, 185, 129, 0.14)', color: '#10B981', fontSize: '0.72rem', fontWeight: 700, marginBottom: '8px' }}>
+                  <ShieldCheck size={13} /> FREE SANDBOX CHECKOUT
+                </div>
+                <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800 }}>
+                  Purchase {checkoutPlan.name} Plan
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                  {(yearly ? checkoutPlan.yearlyPrice : checkoutPlan.monthlyPrice) === 0
+                    ? 'Free Starter Activation ($0)'
+                    : `${yearly ? `$${checkoutPlan.yearlyPrice * 12}/year (৳${(checkoutPlan.yearlyPrice * 12 * 110).toLocaleString()} BDT)` : `$${checkoutPlan.monthlyPrice}/month (৳${(checkoutPlan.monthlyPrice * 110).toLocaleString()} BDT)`}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !checkoutLoading && setCheckoutPlan(null)}
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCheckoutSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Full Name *</label>
+                <input
+                  type="text" required className="input-field"
+                  placeholder="e.g. Dr. Mahmudur Rahman"
+                  value={customerName} onChange={e => setCustomerName(e.target.value)}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Institutional Email *</label>
+                <input
+                  type="email" required className="input-field"
+                  placeholder="admin@institution.edu.bd"
+                  value={customerEmail} onChange={e => setCustomerEmail(e.target.value)}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>University / Institution Name *</label>
+                <input
+                  type="text" required className="input-field"
+                  placeholder="e.g. Daffodil Institute of IT"
+                  value={institutionName} onChange={e => setInstitutionName(e.target.value)}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Contact Phone (bKash / Nagad / Alert)</label>
+                <input
+                  type="text" className="input-field"
+                  placeholder="017XXXXXXXX"
+                  value={phone} onChange={e => setPhone(e.target.value)}
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              {checkoutError && (
+                <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.14)', color: '#EF4444', fontSize: '0.82rem' }}>
+                  {checkoutError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={checkoutLoading}
+                className="btn btn-primary"
+                style={{ marginTop: '6px', width: '100%', padding: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+              >
+                <CreditCard size={17} />
+                {checkoutLoading
+                  ? 'Connecting to Gateway...'
+                  : (yearly ? checkoutPlan.yearlyPrice : checkoutPlan.monthlyPrice) === 0
+                    ? 'Activate Free Plan'
+                    : 'Proceed to Payment Gateway'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ── Inline styles for light-mode & hover effects ── */}
       <style>{`
         body.light-mode .pricing-card {
@@ -402,7 +558,7 @@ export default function GetStarted() {
 }
 
 // ── Pricing Card Sub-component ─────────────────────────────
-function PricingCard({ plan, yearly }) {
+function PricingCard({ plan, yearly, onSelect }) {
   const [hovered, setHovered] = useState(false);
   const price = yearly ? plan.yearlyPrice : plan.monthlyPrice;
   const isPro = plan.id === 'pro';
@@ -504,11 +660,12 @@ function PricingCard({ plan, yearly }) {
       </ul>
 
       {/* CTA button */}
-      <Link
-        to="/login"
+      <button
+        type="button"
+        onClick={onSelect}
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-          padding: '13px 24px', borderRadius: '12px',
+          padding: '13px 24px', borderRadius: '12px', width: '100%', cursor: 'pointer', border: 'none',
           fontWeight: 700, fontSize: '0.95rem',
           textDecoration: 'none', transition: 'all 0.2s ease',
           ...(plan.ctaStyle === 'primary' ? {
@@ -529,7 +686,7 @@ function PricingCard({ plan, yearly }) {
         onMouseLeave={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.transform = 'scale(1)'; }}
       >
         {plan.cta} <ArrowRight size={16} />
-      </Link>
+      </button>
     </div>
   );
 }

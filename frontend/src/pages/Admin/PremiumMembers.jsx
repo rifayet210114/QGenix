@@ -14,7 +14,7 @@
 //      - Interactive Renew / Extend (+1 Year) button with state update & toast.
 // ============================================================================
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Crown, Sparkles, Gem, Search, SlidersHorizontal, CheckCircle2, 
@@ -23,6 +23,7 @@ import {
   Award, TrendingUp, Zap, FileText, Check, ArrowUpRight
 } from 'lucide-react';
 import Card from '../../components/Card';
+import { API_BASE } from '../../config';
 
 // Initial Demo Data: Premium Members who purchased QGenix Premium Subscription Pack
 const initialMembers = [
@@ -232,11 +233,32 @@ const initialMembers = [
 
 export default function PremiumMembers() {
   const [members, setMembers] = useState(initialMembers);
+  const [liveRevenueBdt, setLiveRevenueBdt] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [planFilter, setPlanFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedMember, setSelectedMember] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+
+  useEffect(() => {
+    const fetchLiveOrders = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/premium-members/`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const dbMembers = Array.isArray(data.members) ? data.members : [];
+        setLiveRevenueBdt(Number(data.total_revenue_bdt) || 0);
+        if (dbMembers.length > 0) {
+          const seenIds = new Set(dbMembers.map(m => m.id));
+          const merged = [...dbMembers, ...initialMembers.filter(m => !seenIds.has(m.id))];
+          setMembers(merged);
+        }
+      } catch (err) {
+        console.warn('Could not load live premium orders:', err);
+      }
+    };
+    fetchLiveOrders();
+  }, []);
 
   const triggerToast = (msg) => {
     setToastMessage(msg);
@@ -283,12 +305,35 @@ export default function PremiumMembers() {
     const totalCount = members.length;
     const activeCount = members.filter(m => m.status === 'Active').length;
     const expiringSoonCount = members.filter(m => m.status === 'Expiring Soon').length;
-    const totalRevBdt = '৳1,89,350';
+    const combinedRev = 189350 + liveRevenueBdt;
+    const totalRevBdt = `৳${Math.round(combinedRev).toLocaleString('en-IN')}`;
     return { totalCount, activeCount, expiringSoonCount, totalRevBdt };
-  }, [members]);
+  }, [members, liveRevenueBdt]);
 
   // Handle Renew / Extend Subscription (+1 Year)
-  const handleExtendSubscription = (memberId) => {
+  const handleExtendSubscription = async (memberId) => {
+    const target = members.find(m => m.id === memberId);
+    if (target && target.isLiveOrder) {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/premium-members/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tran_id: target.tran_id || target.id })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.member) {
+            setMembers(prev => prev.map(m => (m.id === memberId ? data.member : m)));
+            setSelectedMember(data.member);
+            triggerToast(`🎉 Subscription renewed in database! Expiry extended to ${data.member.expiryDate}`);
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Renew error:', err);
+      }
+    }
+
     setMembers(prev => prev.map(m => {
       if (m.id === memberId) {
         if (m.expiryDate.startsWith('2099')) {

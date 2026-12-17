@@ -6,7 +6,9 @@
 
 import os
 import re
+import io
 import json
+import base64
 import random
 from datetime import datetime
 from django.db import models
@@ -23,7 +25,8 @@ from .models import (
     TeacherCourseResource,
     OnlineClassSession,
     Assignment,
-    AssignmentSubmission
+    AssignmentSubmission,
+    SubscriptionOrder
 )
 from .serializers import (
     CustomTokenObtainPairSerializer, 
@@ -3472,6 +3475,299 @@ class FacultyTimesheetView(APIView):
         return Response({'message': 'Timesheet entry deleted successfully'}, status=status.HTTP_200_OK)
 
 
+def _read_resource_bytes(resource):
+    """Load raw bytes for a TeacherCourseResource from disk or Base64 file_data."""
+    import base64
+    file_bytes = None
+    if resource and resource.file and hasattr(resource.file, 'path'):
+        try:
+            if os.path.exists(resource.file.path):
+                with open(resource.file.path, 'rb') as f:
+                    file_bytes = f.read()
+        except Exception:
+            file_bytes = None
+
+    if not file_bytes and resource and resource.file_data:
+        try:
+            raw_b64 = resource.file_data
+            if ',' in raw_b64:
+                raw_b64 = raw_b64.split(',', 1)[1]
+            file_bytes = base64.b64decode(raw_b64)
+        except Exception:
+            file_bytes = None
+    return file_bytes
+
+
+def _detect_document_format(raw_bytes, file_name='', file_type=''):
+    """Detect real document format using magic bytes first, then extension/file_type."""
+    import io
+    import zipfile
+
+    if raw_bytes:
+        if raw_bytes[:5] == b'%PDF-':
+            return 'PDF'
+        if raw_bytes[:4] == b'PK\x03\x04':
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                    names = set(zf.namelist())
+                    if 'word/document.xml' in names:
+                        return 'DOCX'
+                    if any(n.startswith('ppt/slides/slide') and n.endswith('.xml') for n in names):
+                        return 'PPTX'
+            except Exception:
+                pass
+        if raw_bytes[:8] == b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1':
+            ext_hint = os.path.splitext(file_name or '')[1].lower().lstrip('.')
+            if ext_hint in ('ppt', 'pptx') or str(file_type).upper() in ('PPT', 'PPTX'):
+                return 'PPT'
+            return 'DOC'
+
+    ext = os.path.splitext(file_name or '')[1].lower().lstrip('.')
+    if ext in ('pdf', 'docx', 'doc', 'pptx', 'ppt', 'txt', 'md', 'csv'):
+        return ext.upper()
+    ft = str(file_type or '').upper().strip()
+    return ft or 'PDF'
+
+
+def _extract_xml_paragraphs(xml_bytes, para_suffix, text_suffix):
+    """Extract readable paragraph lines from Word/PowerPoint XML bytes."""
+    import xml.etree.ElementTree as ET
+    lines = []
+    try:
+        root = ET.fromstring(xml_bytes)
+        for elem in root.iter():
+            if elem.tag.endswith(para_suffix):
+                chunks = []
+                for sub in elem.iter():
+                    if sub.tag.endswith(text_suffix) and sub.text:
+                        chunks.append(sub.text)
+                line = ''.join(chunks).strip()
+                if line:
+                    lines.append(line)
+    except Exception:
+        pass
+    return lines
+
+
+def _extract_legacy_ole2_text(raw_bytes):
+    """Best-effort readable text extraction for binary legacy .doc / .ppt files."""
+    if not raw_bytes:
+        return ''
+    noise_tokens = (
+        'times new roman', 'calibri', 'cambria', 'arial', 'root entry',
+        'summaryinformation', 'documentsummaryinformation', 'microsoft word',
+        'powerpoint document', 'current user', 'worddocument', 'normal.dot'
+    )
+    collected = []
+    seen = set()
+
+    for m in re.finditer(rb'(?:[\x20-\x7e\t\r\n]\x00){5,}', raw_bytes):
+        try:
+            txt = re.sub(r'\s+', ' ', m.group(0).decode('utf-16-le', errors='ignore')).strip()
+            low = txt.lower()
+            if len(txt) >= 10 and not any(tok in low for tok in noise_tokens) and txt not in seen:
+                seen.add(txt)
+                collected.append(txt)
+        except Exception:
+            continue
+
+    if len('\n'.join(collected)) < 250:
+        for m in re.finditer(rb'[\x20-\x7e]{14,}', raw_bytes):
+            txt = re.sub(r'\s+', ' ', m.group(0).decode('latin-1', errors='ignore')).strip()
+            low = txt.lower()
+            if any(c.isalpha() for c in txt) and not any(tok in low for tok in noise_tokens) and txt not in seen:
+                seen.add(txt)
+                collected.append(txt)
+
+    return '\n'.join(collected)
+
+
+def _parse_page_bounds(page_or_volume, total_units):
+    """Parse 0-based [start, end) slice from teacher's page/slide range string."""
+    total_units = max(1, int(total_units or 1))
+    page_matches = re.findall(r'(\d+)', str(page_or_volume or ''))
+    if len(page_matches) == 1:
+        p_num = max(1, min(int(page_matches[0]), total_units))
+        return p_num - 1, p_num
+    if len(page_matches) >= 2:
+        p1, p2 = int(page_matches[0]), int(page_matches[1])
+        min_p = max(1, min(p1, p2, total_units))
+        max_p = max(min_p, min(max(p1, p2), total_units))
+        return min_p - 1, max_p
+    return 0, total_units
+
+
+def _detect_document_page_count(raw_bytes, file_name='', file_type=''):
+    """Detect accurate page/slide count across PDF, PPTX, DOCX, DOC, PPT, and TXT."""
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+
+    if not raw_bytes:
+        return 1
+    fmt = _detect_document_format(raw_bytes, file_name, file_type)
+    try:
+        if fmt == 'PDF':
+            import pypdf
+            reader = pypdf.PdfReader(io.BytesIO(raw_bytes))
+            return max(1, len(reader.pages))
+        if fmt == 'PPTX':
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                slides = [n for n in zf.namelist() if re.match(r'^ppt/slides/slide\d+\.xml$', n)]
+                if slides:
+                    return max(1, len(slides))
+        if fmt == 'DOCX':
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                if 'docProps/app.xml' in zf.namelist():
+                    try:
+                        app_root = ET.fromstring(zf.read('docProps/app.xml'))
+                        for elem in app_root.iter():
+                            if elem.tag.endswith('Pages') and elem.text and elem.text.strip().isdigit():
+                                pg = int(elem.text.strip())
+                                if pg >= 1:
+                                    return pg
+                    except Exception:
+                        pass
+                if 'word/document.xml' in zf.namelist():
+                    paras = _extract_xml_paragraphs(zf.read('word/document.xml'), '}p', '}t')
+                    words = sum(len(p.split()) for p in paras)
+                    return max(1, (words + 299) // 300)
+        if fmt in ('TXT', 'MD', 'CSV'):
+            lines = raw_bytes.decode('utf-8', errors='ignore').splitlines()
+            return max(1, (len(lines) + 39) // 40)
+        if fmt in ('DOC', 'PPT'):
+            txt = _extract_legacy_ole2_text(raw_bytes)
+            words = len(txt.split())
+            return max(1, (words + 299) // 300)
+    except Exception:
+        pass
+    return 1
+
+
+def _extract_resource_content(raw_bytes, file_name='', file_type='', page_or_volume=''):
+    """Extract clean text (and optional inline PDF slice for scanned PDFs) from PDF/DOCX/DOC/PPTX/PPT/TXT."""
+    import io
+    import zipfile
+
+    result = {
+        'text': '',
+        'pdf_inline_bytes': None,
+        'format': _detect_document_format(raw_bytes, file_name, file_type),
+        'unit_count': 1,
+    }
+    if not raw_bytes:
+        return result
+
+    fmt = result['format']
+    max_chars = 24000
+
+    try:
+        if fmt == 'PDF':
+            import pypdf
+            reader = pypdf.PdfReader(io.BytesIO(raw_bytes))
+            total_pages = max(1, len(reader.pages))
+            result['unit_count'] = total_pages
+            start_idx, end_idx = _parse_page_bounds(page_or_volume, total_pages)
+            selected_pages = reader.pages[start_idx:end_idx] if end_idx > start_idx else reader.pages
+            chunks = []
+            for offset, page in enumerate(selected_pages):
+                p_txt = (page.extract_text() or '').strip()
+                if p_txt:
+                    chunks.append(f"--- Page {start_idx + offset + 1} ---\n{p_txt}")
+            extracted = '\n\n'.join(chunks).strip()
+            result['text'] = extracted[:max_chars]
+
+            # Scanned / diagram-heavy PDF fallback: slice selected pages into compact inline PDF for Gemini Vision
+            avg_chars = len(extracted) / max(1, len(selected_pages))
+            if len(extracted) < 250 or avg_chars < 90:
+                try:
+                    writer = pypdf.PdfWriter()
+                    for page in selected_pages[:12]:
+                        writer.add_page(page)
+                    buf = io.BytesIO()
+                    writer.write(buf)
+                    sliced_bytes = buf.getvalue()
+                    if 0 < len(sliced_bytes) <= 10 * 1024 * 1024:
+                        result['pdf_inline_bytes'] = sliced_bytes
+                except Exception:
+                    if len(raw_bytes) <= 10 * 1024 * 1024:
+                        result['pdf_inline_bytes'] = raw_bytes
+
+        elif fmt == 'PPTX':
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                slide_entries = []
+                for name in zf.namelist():
+                    m = re.match(r'^ppt/slides/slide(\d+)\.xml$', name)
+                    if m:
+                        slide_entries.append((int(m.group(1)), name))
+                slide_entries.sort(key=lambda item: item[0])
+                total_slides = max(1, len(slide_entries))
+                result['unit_count'] = total_slides
+                start_idx, end_idx = _parse_page_bounds(page_or_volume, total_slides)
+                chosen = slide_entries[start_idx:end_idx] if slide_entries else []
+
+                chunks = []
+                names_set = set(zf.namelist())
+                for slide_num, slide_path in chosen:
+                    slide_lines = _extract_xml_paragraphs(zf.read(slide_path), '}p', '}t')
+                    notes_path = f"ppt/notesSlides/notesSlide{slide_num}.xml"
+                    notes_lines = _extract_xml_paragraphs(zf.read(notes_path), '}p', '}t') if notes_path in names_set else []
+                    body_lines = list(slide_lines)
+                    clean_notes = [nl for nl in notes_lines if nl and not nl.isdigit()]
+                    if clean_notes:
+                        body_lines.append("Speaker Notes: " + ' '.join(clean_notes))
+                    if body_lines:
+                        chunks.append(f"--- Slide {slide_num} ---\n" + '\n'.join(body_lines))
+                result['text'] = '\n\n'.join(chunks).strip()[:max_chars]
+
+        elif fmt == 'DOCX':
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                names_set = set(zf.namelist())
+                paras = []
+                if 'word/document.xml' in names_set:
+                    paras.extend(_extract_xml_paragraphs(zf.read('word/document.xml'), '}p', '}t'))
+                if 'word/footnotes.xml' in names_set:
+                    paras.extend(_extract_xml_paragraphs(zf.read('word/footnotes.xml'), '}p', '}t'))
+
+                # Chunk paragraphs into ~300-word virtual pages so page ranges filter proportionally
+                virtual_pages = []
+                curr_chunk, curr_words = [], 0
+                for p in paras:
+                    w = len(p.split())
+                    if curr_words + w > 300 and curr_chunk:
+                        virtual_pages.append('\n'.join(curr_chunk))
+                        curr_chunk, curr_words = [p], w
+                    else:
+                        curr_chunk.append(p)
+                        curr_words += w
+                if curr_chunk:
+                    virtual_pages.append('\n'.join(curr_chunk))
+
+                total_pages = max(1, len(virtual_pages))
+                result['unit_count'] = total_pages
+                if virtual_pages:
+                    start_idx, end_idx = _parse_page_bounds(page_or_volume, total_pages)
+                    chosen = virtual_pages[start_idx:end_idx] if end_idx > start_idx else virtual_pages
+                    result['text'] = '\n\n'.join(chosen).strip()[:max_chars]
+
+        elif fmt in ('TXT', 'MD', 'CSV'):
+            text = raw_bytes.decode('utf-8', errors='ignore').strip()
+            lines = text.splitlines()
+            total_pages = max(1, (len(lines) + 39) // 40)
+            result['unit_count'] = total_pages
+            start_idx, end_idx = _parse_page_bounds(page_or_volume, total_pages)
+            chosen_lines = lines[start_idx * 40 : end_idx * 40] if lines else []
+            result['text'] = '\n'.join(chosen_lines).strip()[:max_chars]
+
+        elif fmt in ('DOC', 'PPT'):
+            text = _extract_legacy_ole2_text(raw_bytes).strip()
+            result['text'] = text[:max_chars]
+    except Exception as extract_err:
+        print(f"Document extraction error ({fmt}): {extract_err}")
+
+    return result
+
+
 class TeacherCourseResourceView(APIView):
     """
     Teacher Course Study Materials, Books, Lecture Notes & Slides.
@@ -3651,7 +3947,7 @@ class TeacherCourseResourceView(APIView):
             base_name = os.path.splitext(file_name)[0].replace('_', ' ').replace('-', ' ').title()
             title = base_name
 
-        # Calculate exact page or slide count for uploaded file
+        # Calculate exact page or slide count for uploaded file across PDF, DOCX, PPTX, DOC, PPT, TXT
         detected_page_count = 1
         try:
             raw_bytes = None
@@ -3664,17 +3960,10 @@ class TeacherCourseResourceView(APIView):
                 raw_bytes = base64.b64decode(b64)
 
             if raw_bytes:
-                if file_type == 'PDF' or raw_bytes[:5] == b'%PDF-':
-                    import pypdf
-                    reader = pypdf.PdfReader(io.BytesIO(raw_bytes))
-                    detected_page_count = max(1, len(reader.pages))
-                elif file_type in ['PPTX', 'PPT']:
-                    import zipfile
-                    if zipfile.is_zipfile(io.BytesIO(raw_bytes)):
-                        with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-                            slides = [n for n in zf.namelist() if n.startswith('ppt/slides/slide') and n.endswith('.xml')]
-                            if slides:
-                                detected_page_count = max(1, len(slides))
+                detected_page_count = _detect_document_page_count(raw_bytes, file_name=file_name, file_type=file_type)
+                real_fmt = _detect_document_format(raw_bytes, file_name=file_name, file_type=file_type)
+                if real_fmt and file_type in ('PDF', 'DOCX', 'DOC', 'PPTX', 'PPT', 'TXT', 'MD', 'CSV'):
+                    file_type = real_fmt if ext not in ('pdf', 'docx', 'doc', 'pptx', 'ppt') else file_type
         except Exception:
             detected_page_count = 1
 
@@ -3767,9 +4056,11 @@ class AIGenerateExamView(APIView):
             questions_count = max(1, min(questions_count, 50))
 
             # -------------------------------------------------------------
-            # STEP 1: Extract Real Text from the Submitted PDF Document
+            # STEP 1: Extract Real Content from PDF / DOCX / DOC / PPTX / PPT / TXT
             # -------------------------------------------------------------
             extracted_text = ""
+            pdf_inline_bytes = None
+            source_format = 'TEXT'
             resource = None
             if source_resource_id:
                 try:
@@ -3788,49 +4079,48 @@ class AIGenerateExamView(APIView):
                 except Exception:
                     pass
 
+            raw_bytes = None
+            effective_file_name = source_file_name
+            effective_file_type = ''
             if resource:
-                pdf_bytes = None
-                if resource.file and hasattr(resource.file, 'path') and os.path.exists(resource.file.path):
+                raw_bytes = _read_resource_bytes(resource)
+                effective_file_name = resource.file_name or source_file_name
+                effective_file_type = resource.file_type or ''
+            elif request.data.get('file_data'):
+                try:
+                    raw_b64 = str(request.data.get('file_data'))
+                    if ',' in raw_b64:
+                        raw_b64 = raw_b64.split(',', 1)[1]
+                    raw_bytes = base64.b64decode(raw_b64)
+                except Exception:
+                    raw_bytes = None
+
+            if raw_bytes:
+                old_db_pages = int(getattr(resource, 'page_count', 1) or 1) if resource else 1
+                doc_info = _extract_resource_content(
+                    raw_bytes,
+                    file_name=effective_file_name,
+                    file_type=effective_file_type,
+                    page_or_volume=page_or_volume
+                )
+                # Self-heal legacy DB records whose page_count defaulted to 1: expand range if clamped to 1-1
+                if resource and old_db_pages <= 1 and doc_info['unit_count'] > 1:
                     try:
-                        with open(resource.file.path, 'rb') as f:
-                            pdf_bytes = f.read()
+                        resource.page_count = doc_info['unit_count']
+                        resource.save(update_fields=['page_count'])
                     except Exception:
                         pass
+                    if re.sub(r'\s+', '', str(page_or_volume)) in ('Pages1-1', '1-1', '1'):
+                        doc_info = _extract_resource_content(
+                            raw_bytes,
+                            file_name=effective_file_name,
+                            file_type=effective_file_type,
+                            page_or_volume=f"1 - {doc_info['unit_count']}"
+                        )
 
-                if not pdf_bytes and resource.file_data:
-                    try:
-                        raw_b64 = resource.file_data
-                        if ',' in raw_b64:
-                            raw_b64 = raw_b64.split(',', 1)[1]
-                        pdf_bytes = base64.b64decode(raw_b64)
-                    except Exception:
-                        pass
-
-                if pdf_bytes:
-                    try:
-                        import pypdf
-                        reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
-                        total_pages = max(1, len(reader.pages))
-                        start_page = 0
-                        end_page = total_pages
-                        page_matches = re.findall(r'(\d+)', str(page_or_volume))
-                        if len(page_matches) == 1:
-                            p_num = int(page_matches[0])
-                            clamped = max(1, min(p_num, total_pages))
-                            start_page = clamped - 1
-                            end_page = clamped
-                        elif len(page_matches) >= 2:
-                            p1, p2 = int(page_matches[0]), int(page_matches[1])
-                            min_p = max(1, min(p1, p2))
-                            max_p = max(min_p, min(max(p1, p2), total_pages))
-                            start_page = min_p - 1
-                            end_page = max_p
-
-                        pages_to_read = reader.pages[start_page:end_page] if end_page > start_page else reader.pages
-                        for page in pages_to_read:
-                            extracted_text += (page.extract_text() or '') + "\n"
-                    except Exception as extract_err:
-                        print(f"Error parsing PDF with pypdf: {extract_err}")
+                extracted_text = doc_info['text']
+                pdf_inline_bytes = doc_info['pdf_inline_bytes']
+                source_format = doc_info['format']
 
             generation_type = str(request.data.get('generation_type') or 'mcq').strip().lower()
             try:
@@ -3860,17 +4150,27 @@ class AIGenerateExamView(APIView):
             if not exam_set_names:
                 exam_set_names = ['SET: A']
 
-            extracted_text = extracted_text.strip()[:10000]
+            extracted_text = extracted_text.strip()[:24000]
+            has_source_context = bool(extracted_text or pdf_inline_bytes)
 
             # -------------------------------------------------------------
             # STEP 2: Call Google Gemini AI if API Key is Present
             # -------------------------------------------------------------
-            api_key = (os.environ.get('GEMINI_API_KEY') or '').strip()
+            ai_cfg = AIConfiguration.objects.first()
+            api_key = (os.environ.get('GEMINI_API_KEY') or (ai_cfg.gemini_api_key if ai_cfg else '') or '').strip()
+            temp_val = 0.35
+            if ai_cfg and ai_cfg.temperature is not None:
+                try:
+                    temp_val = max(0.1, min(float(ai_cfg.temperature), 0.9))
+                except (ValueError, TypeError):
+                    temp_val = 0.35
+
             questions = []
             question_sets = []
             exam_sets = []
             provider_used = 'fallback'
             tokens_consumed = 0
+            fallback_errors = []
 
             if api_key:
                 try:
@@ -3883,24 +4183,44 @@ class AIGenerateExamView(APIView):
                         else "Distribute questions across three tiers: approximately 35% Easy, 40% Intermediate, and 25% Complicated."
                     )
 
-                    if extracted_text:
-                        context_block = f"""=== SUBMITTED SOURCE PDF CONTENT ({source_file_name or 'Uploaded Document'}) ===
-Reference Section / Volume: {page_or_volume}
-Text Excerpt:
+                    if extracted_text and pdf_inline_bytes:
+                        context_block = f"""=== SUBMITTED STUDY MATERIAL ({source_format}: {source_file_name or 'Uploaded Document'}) ===
+Reference Range: {page_or_volume}
+Extracted Text Snippet:
+----------------------------------------
+{extracted_text}
+----------------------------------------
+NOTE: Full scanned/visual PDF pages are also attached directly to this request. Read all text, diagrams, formulas, tables, and figures inside the attached PDF pages carefully.
+========================================================================
+
+CRITICAL REQUIREMENT:
+Generate all questions STRICTLY and ACCURATELY from the attached document pages and extracted content above! Cover diverse topics across the selected range."""
+                    elif extracted_text:
+                        context_block = f"""=== SUBMITTED STUDY MATERIAL ({source_format}: {source_file_name or 'Uploaded Document'}) ===
+Reference Range: {page_or_volume}
+Content Excerpt:
 ----------------------------------------
 {extracted_text}
 ----------------------------------------
 ========================================================================
 
 CRITICAL REQUIREMENT:
-You MUST generate all questions STRICTLY and EXCLUSIVELY based on the facts, concepts, definitions, tools, formulas, and information provided in the source PDF text above! Do not use unrelated or generic questions."""
+Generate all questions STRICTLY and ACCURATELY from the concepts, definitions, algorithms, formulas, examples, tables, and facts in the study material excerpt above! Spread questions across different parts/sections of the excerpt instead of repeating one topic."""
+                    elif pdf_inline_bytes:
+                        context_block = f"""=== SUBMITTED VISUAL / SCANNED PDF ({source_file_name or 'Uploaded Document'}) ===
+Reference Range: {page_or_volume}
+NOTE: The selected PDF pages are attached directly to this request as document pages.
+========================================================================
+
+CRITICAL REQUIREMENT:
+Read the attached PDF pages carefully (text, headings, diagrams, equations, tables) and generate all questions STRICTLY based on the material shown in those pages!"""
                     else:
                         context_block = f"""Topic / Subject: {subject}
 Course: {course_title} ({course_code})
 Source Reference: {source_file_name or 'Curriculum Textbook'} ({page_or_volume})"""
 
                     if generation_type in ['descriptive', 'questions']:
-                        prompt_content = f"""You are a distinguished university professor and official exam setter designing an academic University Examination Paper.
+                        prompt_content = f"""You are a distinguished university professor and official exam setter designing a rigorous University Examination Paper.
 {context_block}
 
 Exam Specification:
@@ -3908,19 +4228,20 @@ Exam Specification:
 - Degree: {degree_program}
 - Semester & Exam: {semester_exam}
 - Course Code & Title: {course_code} ({course_title or subject})
-- Source Document: {source_file_name} ({page_or_volume})
-- Number of Main Question Sets: {sets_count}
-- Sub-questions per Set: exactly {sub_questions_per_set} sub-parts labeled (a), (b), (c)...
+- Source Document: {source_file_name} ({source_format}, {page_or_volume})
+- Number of Main Question Sets per Exam Set: {sets_count}
+- Sub-questions per Main Question: exactly {sub_questions_per_set} sub-parts labeled (a), (b), (c)...
 - Target Difficulty: {difficulty} ({difficulty_instruction})
 - Requested Parallel Exam Sets: {json.dumps(exam_set_names)}
 - Additional Teacher Notes: {custom_prompt or 'None'}
 
-MULTI-SET ANTI-COLLUSION RULE:
-1. Sub-question (a) in each Question Set MUST BE COMMON across all sets.
-2. Remaining sub-questions (b, c, d, e) MUST BE DISTINCT VARIANTS per set.
-3. For computational Part (c), include a unique 2D matrix per set.
+ACADEMIC QUALITY & ANTI-COLLUSION RULES:
+1. Sub-question (a) in each Question Set MUST BE COMMON across all parallel exam sets (e.g. SET A, SET B, ...).
+2. Remaining sub-questions (b, c, d, e) MUST BE DISTINCT VARIANTS per parallel set, testing equivalent rigor on related concepts from the material.
+3. For analytical/applied parts (c) or (d), craft scenario-based, derivation, trace, query/code, or quantitative problems grounded in the source document. Populate "matrix" with a 2D number grid ONLY when the source content genuinely deals with matrices, pixel grids, distance transforms, or graph adjacency tables; otherwise set "matrix": null.
+4. Every "question" must be clear, unambiguous, university exam standard, and paired with a concise, accurate "model_answer" and realistic "marks" summing sensibly.
 
-Return strictly valid JSON:
+Return strictly valid JSON matching this schema:
 {{
   "exam_sets": [
     {{
@@ -3946,8 +4267,8 @@ Return strictly valid JSON:
   ]
 }}"""
                     else:
-                        prompt_content = f"""You are a university entrance exam question setter.
-Generate parallel multi-set Multiple Choice Question (MCQ) examination papers.
+                        prompt_content = f"""You are a university exam question setter designing high-standard Multiple Choice Questions (MCQs).
+Generate parallel multi-set MCQ examination papers.
 Requested Sets: {json.dumps(exam_set_names)}.
 Each set must contain exactly {questions_count} MCQs.
 {context_block}
@@ -3955,13 +4276,17 @@ Each set must contain exactly {questions_count} MCQs.
 Exam Details:
 - Institution: {institution}
 - Course Code & Subject: {course_code} ({course_title or subject})
+- Source Document: {source_file_name} ({source_format}, {page_or_volume})
 - Target Difficulty: {difficulty} ({difficulty_instruction})
+- Additional Teacher Notes: {custom_prompt or 'None'}
 
-ANTI-CHEATING RULE:
-- ~30% MCQs common anchor questions across sets.
-- ~70% MCQs distinct variants across sets with 4 options ('a', 'b', 'c', 'd').
+QUALITY & ANTI-CHEATING RULES:
+1. ~30% of MCQs must be common anchor questions across all sets; ~70% must be distinct variants per set covering diverse concepts from the material.
+2. Each MCQ must have 4 plausible, similar-length, academically sound options ('a', 'b', 'c', 'd'). Avoid trivial or obviously absurd distractors.
+3. Randomize "correct_answer" evenly across "a", "b", "c", and "d" (~25% each). Never bias toward "a".
+4. Include a crisp factual "explanation" citing the concept or fact from the material.
 
-Return strictly valid JSON:
+Return strictly valid JSON matching this schema:
 {{
   "exam_sets": [
     {{
@@ -3970,8 +4295,8 @@ Return strictly valid JSON:
         {{
           "id": 1,
           "question": "Question text",
-          "options": {{ "a": "A", "b": "B", "c": "C", "d": "D" }},
-          "correct_answer": "a",
+          "options": {{ "a": "Option A", "b": "Option B", "c": "Option C", "d": "Option D" }},
+          "correct_answer": "b",
           "difficulty": "Easy",
           "explanation": "Explanation"
         }}
@@ -3980,13 +4305,35 @@ Return strictly valid JSON:
   ]
 }}"""
 
-                    candidate_models = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash-8b', 'gemini-1.5-pro']
-                    for model_choice in candidate_models:
+                    retired_prefixes = ('gemini-1.5', 'gemini-2.0', 'gemini-2.5-flash-lite', 'gemini-2.5-flash')
+                    active_models = [
+                        'gemini-flash-lite-latest',
+                        'gemini-3.5-flash-lite',
+                        'gemini-3.1-flash-lite',
+                        'gemini-flash-latest',
+                        'gemini-3.5-flash',
+                    ]
+                    if ai_cfg and ai_cfg.primary_model:
+                        cfg_m = ai_cfg.primary_model.strip()
+                        if cfg_m and not cfg_m.startswith(retired_prefixes) and cfg_m not in active_models:
+                            active_models.insert(0, cfg_m)
+
+                    request_parts = [{"text": prompt_content}]
+                    if pdf_inline_bytes:
+                        request_parts.append({
+                            "inlineData": {
+                                "mimeType": "application/pdf",
+                                "data": base64.b64encode(pdf_inline_bytes).decode('ascii')
+                            }
+                        })
+
+                    for model_choice in active_models:
                         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_choice}:generateContent?key={api_key}"
                         payload = json.dumps({
-                            "contents": [{"parts": [{"text": prompt_content}]}],
+                            "contents": [{"parts": request_parts}],
                             "generationConfig": {
-                                "temperature": 0.35,
+                                "temperature": temp_val,
+                                "maxOutputTokens": 8192,
                                 "responseMimeType": "application/json"
                             }
                         }).encode('utf-8')
@@ -3999,13 +4346,14 @@ Return strictly valid JSON:
                         )
 
                         try:
-                            with urllib.request.urlopen(req, timeout=25.0) as resp:
+                            with urllib.request.urlopen(req, timeout=50.0) as resp:
                                 if resp.status == 200:
                                     raw_data = json.loads(resp.read().decode('utf-8'))
                                     ai_text = raw_data['candidates'][0]['content']['parts'][0]['text']
                                     cleaned_text = ai_text.strip()
                                     if cleaned_text.startswith('```'):
-                                        cleaned_text = cleaned_text.strip('`').lstrip('json').strip()
+                                        cleaned_text = re.sub(r'^```(?:json)?\s*', '', cleaned_text, flags=re.IGNORECASE)
+                                        cleaned_text = re.sub(r'\s*```$', '', cleaned_text).strip()
                                     parsed = json.loads(cleaned_text)
 
                                     if generation_type in ['descriptive', 'questions']:
@@ -4040,16 +4388,45 @@ Return strictly valid JSON:
                                                 questions = parsed
                                                 exam_sets = [{'set_name': exam_set_names[0], 'questions': questions}]
                                         if questions or exam_sets:
+                                            for es in exam_sets:
+                                                for idx_q, mq in enumerate(es.get('questions', [])):
+                                                    mq['id'] = idx_q + 1
+                                                    ca = str(mq.get('correct_answer') or 'a').strip().lower()
+                                                    mq['correct_answer'] = ca[0] if ca and ca[0] in ('a', 'b', 'c', 'd') else 'a'
                                             if not questions and exam_sets:
                                                 questions = exam_sets[0].get('questions', [])
                                             provider_used = model_choice
                                             tokens_consumed = raw_data.get('usageMetadata', {}).get('totalTokenCount', 900)
                                             break
+                        except urllib.error.HTTPError as http_err:
+                            err_body = ''
+                            try:
+                                err_body = json.loads(http_err.read().decode('utf-8', errors='ignore')).get('error', {}).get('message', '')
+                            except Exception:
+                                err_body = str(http_err)
+                            msg = f"{model_choice}: HTTP {http_err.code} ({err_body[:100]})"
+                            fallback_errors.append(msg)
+                            print(f"Model attempt failed: {msg}")
+                            continue
                         except Exception as model_err:
-                            print(f"Model {model_choice} attempt failed: {model_err}")
+                            msg = f"{model_choice}: {type(model_err).__name__} ({str(model_err)[:100]})"
+                            fallback_errors.append(msg)
+                            print(f"Model attempt failed: {msg}")
                             continue
                 except Exception as e:
+                    fallback_errors.append(str(e)[:120])
                     print(f"Gemini API process failed: {e}")
+
+            if tokens_consumed > 0 and provider_used not in ('fallback', 'document-content-engine'):
+                try:
+                    AITokenUsageLog.objects.create(
+                        provider='gemini',
+                        model_name=provider_used,
+                        tokens_consumed=tokens_consumed,
+                        is_throttle_violation=False
+                    )
+                except Exception:
+                    pass
 
             # -------------------------------------------------------------
             # STEP 3: Content-Aware Fallback Engine if Gemini is Offline
@@ -4061,7 +4438,7 @@ Return strictly valid JSON:
                     if extracted_text:
                         for line in extracted_text.splitlines():
                             cleaned = line.strip('-•* \t\r\n')
-                            if len(cleaned) > 12 and not cleaned.isdigit():
+                            if len(cleaned) > 12 and not cleaned.isdigit() and not (cleaned.startswith('---') and cleaned.endswith('---')):
                                 pdf_clean_lines.append(cleaned)
                     
                     if not pdf_clean_lines:
@@ -4178,7 +4555,7 @@ Return strictly valid JSON:
                     if extracted_text:
                         for line in extracted_text.splitlines():
                             cleaned = line.strip('-•* \t\r\n')
-                            if len(cleaned) > 8 and not cleaned.isdigit():
+                            if len(cleaned) > 8 and not cleaned.isdigit() and not (cleaned.startswith('---') and cleaned.endswith('---')):
                                 pdf_clean_lines.append(cleaned)
                     
                     if not pdf_clean_lines:
@@ -4298,8 +4675,13 @@ Return strictly valid JSON:
                 'sets_count': sets_count,
                 'questions_count': len(questions),
                 'provider': provider_used,
+                'source_format': source_format,
+                'extracted_chars': len(extracted_text),
+                'used_vision_pdf': bool(pdf_inline_bytes),
+                'is_fallback': provider_used == 'document-content-engine',
+                'fallback_reason': ' | '.join(fallback_errors[:2]) if provider_used == 'document-content-engine' and fallback_errors else '',
                 'tokens_consumed': tokens_consumed,
-                'has_pdf_context': bool(extracted_text),
+                'has_pdf_context': has_source_context,
                 'questions': questions,
                 'question_sets': question_sets,
                 'exam_sets': exam_sets,
@@ -6090,3 +6472,425 @@ class EvaluateExamSubmissionView(APIView):
             'gpa': exam_res.gpa,
             'is_published': exam_res.is_published
         }, status=status.HTTP_200_OK)
+
+
+# =========================================================================================
+# SUBSCRIPTION PAYMENT GATEWAY (SSLCommerz Sandbox + Built-In QGenix Free Sandbox)
+# =========================================================================================
+SUBSCRIPTION_PLANS = {
+    'starter': {
+        'name': 'Starter Plan',
+        'tag': 'Starter • Free Tier',
+        'monthly_usd': 0,
+        'yearly_usd': 0,
+        'perks': [
+            'Up to 30 students & 2 Teacher accounts',
+            'AI Question Generation (50/month)',
+            'Basic Analytics & Attendance Tracking'
+        ]
+    },
+    'pro': {
+        'name': 'Pro Institutional Suite',
+        'tag': '👑 Premium • Pro Plan',
+        'monthly_usd': 29,
+        'yearly_usd': 276,  # $23/mo * 12
+        'perks': [
+            'Up to 200 students & 10 Teacher accounts',
+            'Unlimited AI Question Generation (PDF/DOCX/PPTX)',
+            'Advanced Analytics, Radar Charts & Result Management',
+            'Attendance + Study Monitoring & Priority 24h Support'
+        ]
+    },
+    'enterprise': {
+        'name': 'VIP Campus Enterprise',
+        'tag': '👑 VIP • Campus Enterprise',
+        'monthly_usd': 79,
+        'yearly_usd': 756,  # $63/mo * 12
+        'perks': [
+            'Unlimited students & Unlimited Teacher accounts',
+            'Unlimited Multi-Set AI Exam Generator & Anti-Cheating',
+            'Full Analytics Suite, Custom Branding & White-label',
+            'Dedicated Account Manager & SLA Support'
+        ]
+    }
+}
+
+USD_TO_BDT_RATE = 110
+
+
+def _activate_subscription_order(order, payment_method, val_id='', bank_tran_id='', raw_payload=None):
+    """Mark a SubscriptionOrder as Active and issue invoice, member ID, and license key."""
+    import uuid
+    from datetime import timedelta
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    days = 365 if str(order.billing_cycle).lower() == 'yearly' else 30
+    if order.plan_id == 'starter':
+        days = 15
+
+    if not order.member_id:
+        order.member_id = f"MEM-{100 + SubscriptionOrder.objects.count()}"
+    if not order.invoice_no:
+        order.invoice_no = f"INV-{today.strftime('%Y')}-{uuid.uuid4().hex[:5].upper()}"
+    if not order.license_key:
+        tier_prefix = 'ENT' if order.plan_id == 'enterprise' else ('PRO' if order.plan_id == 'pro' else 'STR')
+        order.license_key = f"QGX-{tier_prefix}-{uuid.uuid4().hex[:6].upper()}-LIVE"
+
+    order.status = 'Active'
+    order.payment_method = payment_method or order.payment_method or 'Sandbox Gateway'
+    if val_id:
+        order.val_id = val_id
+    if bank_tran_id:
+        order.bank_tran_id = bank_tran_id
+    order.purchase_date = today
+    order.expiry_date = today + timedelta(days=days)
+    if raw_payload is not None:
+        order.gateway_raw_response = raw_payload
+    order.save()
+
+    try:
+        AuditLog.objects.create(
+            user=order.customer_name,
+            action='Subscription Purchased',
+            category='Payment Gateway',
+            target=f"{order.plan_name} ({order.billing_cycle}) • ৳{order.amount_bdt} via {order.payment_method} [{order.tran_id}]",
+            timestamp=datetime.now().strftime('%I:%M %p'),
+            status='Success'
+        )
+    except Exception:
+        pass
+    return order
+
+
+def _serialize_subscription_order(order):
+    from datetime import date
+    plan_meta = SUBSCRIPTION_PLANS.get(order.plan_id, SUBSCRIPTION_PLANS['pro'])
+    expiry_str = order.expiry_date.isoformat() if order.expiry_date else date.today().isoformat()
+    purchase_str = order.purchase_date.isoformat() if order.purchase_date else order.created_at.strftime('%Y-%m-%d')
+    initials = ''.join([part[0].upper() for part in str(order.customer_name).split()[:2] if part]) or 'QG'
+    return {
+        'id': order.member_id or order.tran_id,
+        'tran_id': order.tran_id,
+        'name': order.customer_name,
+        'email': order.customer_email,
+        'userRole': order.institution_name or 'Institutional Client',
+        'avatarInitials': initials,
+        'avatarGradient': 'linear-gradient(135deg, #3B82F6, #8B5CF6)',
+        'planTier': order.plan_name,
+        'planLevel': order.plan_id.title(),
+        'planTag': plan_meta.get('tag', '👑 Premium'),
+        'price': f"৳{int(float(order.amount_bdt)):,} / {order.billing_cycle}",
+        'amountPaid': f"৳{int(float(order.amount_bdt)):,} BDT (${float(order.amount_usd):.0f} USD)",
+        'amount_bdt': float(order.amount_bdt),
+        'amount_usd': float(order.amount_usd),
+        'purchaseDate': purchase_str,
+        'purchaseDateTime': f"{purchase_str} • Verified",
+        'expiryDate': expiry_str,
+        'expiryDateTime': f"{expiry_str} • 11:59 PM",
+        'billingCycle': order.billing_cycle,
+        'paymentGateway': order.payment_gateway,
+        'paymentMethod': order.payment_method,
+        'trxId': order.bank_tran_id or order.val_id or order.tran_id,
+        'invoiceNo': order.invoice_no or f"INV-{order.id}",
+        'status': order.status,
+        'licenseKey': order.license_key or 'PENDING',
+        'unlockedPerks': order.unlocked_perks or plan_meta.get('perks', []),
+        'isLiveOrder': True
+    }
+
+
+class PaymentInitView(APIView):
+    """
+    POST /api/auth/payment/init/
+    Initiates a free SSLCommerz Sandbox session (if SSLCZ_STORE_ID & SSLCZ_STORE_PASS exist in .env)
+    or routes to QGenix's built-in Free Sandbox Checkout Simulator (bKash/Nagad/Card).
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        import uuid
+        import urllib.request
+        import urllib.parse
+
+        customer_name = str(request.data.get('customer_name') or '').strip()
+        customer_email = str(request.data.get('customer_email') or '').strip()
+        institution_name = str(request.data.get('institution_name') or 'Academic Institution').strip()
+        phone = str(request.data.get('phone') or '01700000000').strip()
+        plan_id = str(request.data.get('plan_id') or 'pro').strip().lower()
+        billing_cycle = 'Yearly' if str(request.data.get('billing_cycle') or '').lower() == 'yearly' else 'Monthly'
+        gateway_choice = str(request.data.get('gateway_mode') or 'auto').strip().lower()
+        frontend_origin = str(request.data.get('frontend_origin') or os.environ.get('FRONTEND_URL') or 'http://localhost:5173').rstrip('/')
+
+        if not customer_name or not customer_email:
+            return Response({'error': 'Full name and institutional email are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        plan_cfg = SUBSCRIPTION_PLANS.get(plan_id)
+        if not plan_cfg:
+            return Response({'error': 'Invalid subscription plan selected.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        amount_usd = plan_cfg['yearly_usd'] if billing_cycle == 'Yearly' else plan_cfg['monthly_usd']
+        amount_bdt = amount_usd * USD_TO_BDT_RATE
+        tran_id = f"QGX-{datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:4].upper()}"
+
+        order = SubscriptionOrder.objects.create(
+            tran_id=tran_id,
+            customer_name=customer_name,
+            customer_email=customer_email,
+            institution_name=institution_name,
+            phone=phone,
+            plan_id=plan_id,
+            plan_name=plan_cfg['name'],
+            billing_cycle=billing_cycle,
+            amount_usd=amount_usd,
+            amount_bdt=amount_bdt,
+            payment_gateway='free_trial' if amount_bdt == 0 else 'qgenix_sandbox',
+            payment_method='Free Starter Plan' if amount_bdt == 0 else 'Pending',
+            status='Pending',
+            unlocked_perks=plan_cfg['perks']
+        )
+
+        # Free Starter plan activates immediately with zero gateway charge
+        if amount_bdt <= 0:
+            _activate_subscription_order(order, payment_method='Free Plan Activation', bank_tran_id=tran_id)
+            return Response({
+                'success': True,
+                'mode': 'free_activated',
+                'tran_id': order.tran_id,
+                'gateway_url': f"{frontend_origin}/payment-result?status=success&tran_id={order.tran_id}",
+                'order': _serialize_subscription_order(order)
+            }, status=status.HTTP_201_CREATED)
+
+        store_id = (os.environ.get('SSLCZ_STORE_ID') or '').strip()
+        store_pass = (os.environ.get('SSLCZ_STORE_PASS') or '').strip()
+        backend_base = request.build_absolute_uri('/').rstrip('/')
+
+        # Try real SSLCommerz Sandbox when credentials are present in .env
+        if store_id and store_pass and gateway_choice != 'local_sandbox':
+            is_live = str(os.environ.get('SSLCZ_IS_LIVE') or 'false').lower() == 'true'
+            ssl_endpoint = (
+                'https://securepay.sslcommerz.com/gwprocess/v4/api.php'
+                if is_live else
+                'https://sandbox.sslcommerz.com/gwprocess/v4/api.php'
+            )
+            encoded_front = urllib.parse.quote(frontend_origin, safe='')
+            cb_base = f"{backend_base}/api/auth/payment/sslcommerz/callback/"
+            form_payload = {
+                'store_id': store_id,
+                'store_passwd': store_pass,
+                'total_amount': f"{amount_bdt:.2f}",
+                'currency': 'BDT',
+                'tran_id': tran_id,
+                'success_url': f"{cb_base}?outcome=success&frontend={encoded_front}",
+                'fail_url': f"{cb_base}?outcome=fail&frontend={encoded_front}",
+                'cancel_url': f"{cb_base}?outcome=cancel&frontend={encoded_front}",
+                'ipn_url': f"{cb_base}?outcome=ipn&frontend={encoded_front}",
+                'shipping_method': 'NO',
+                'product_name': f"QGenix {plan_cfg['name']} ({billing_cycle})",
+                'product_category': 'Educational SaaS',
+                'product_profile': 'non-physical-goods',
+                'cus_name': customer_name,
+                'cus_email': customer_email,
+                'cus_add1': institution_name or 'Dhaka',
+                'cus_city': 'Dhaka',
+                'cus_postcode': '1205',
+                'cus_country': 'Bangladesh',
+                'cus_phone': phone or '01700000000',
+            }
+            try:
+                encoded_data = urllib.parse.urlencode(form_payload).encode('utf-8')
+                req = urllib.request.Request(ssl_endpoint, data=encoded_data, method='POST')
+                with urllib.request.urlopen(req, timeout=15.0) as resp:
+                    ssl_res = json.loads(resp.read().decode('utf-8'))
+                if ssl_res.get('status') == 'SUCCESS' and ssl_res.get('GatewayPageURL'):
+                    order.payment_gateway = 'sslcommerz_live' if is_live else 'sslcommerz_sandbox'
+                    order.gateway_raw_response = {'sessionkey': ssl_res.get('sessionkey', ''), 'status': ssl_res.get('status')}
+                    order.save(update_fields=['payment_gateway', 'gateway_raw_response'])
+                    return Response({
+                        'success': True,
+                        'mode': 'sslcommerz',
+                        'tran_id': order.tran_id,
+                        'gateway_url': ssl_res['GatewayPageURL'],
+                        'order': _serialize_subscription_order(order)
+                    }, status=status.HTTP_201_CREATED)
+            except Exception as ssl_err:
+                print(f"SSLCommerz Sandbox init warning (falling back to built-in Sandbox): {ssl_err}")
+
+        # Built-in Free QGenix Sandbox Checkout Simulator (works immediately with zero credentials)
+        return Response({
+            'success': True,
+            'mode': 'sandbox',
+            'tran_id': order.tran_id,
+            'gateway_url': f"{frontend_origin}/payment-checkout?tran_id={order.tran_id}",
+            'sslcommerz_configured': bool(store_id and store_pass),
+            'order': _serialize_subscription_order(order)
+        }, status=status.HTTP_201_CREATED)
+
+
+class SSLCommerzCallbackView(APIView):
+    """
+    POST/GET /api/auth/payment/sslcommerz/callback/
+    Receives SSLCommerz success / fail / cancel / IPN callbacks, verifies val_id with SSLCommerz
+    Validation API, activates subscription order, and redirects user to frontend result page.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def _handle(self, request):
+        import urllib.request
+        import urllib.parse
+        from django.http import HttpResponseRedirect
+
+        data = request.data if request.method == 'POST' else request.query_params
+        outcome = str(request.query_params.get('outcome') or 'success').lower()
+        frontend_origin = str(request.query_params.get('frontend') or os.environ.get('FRONTEND_URL') or 'http://localhost:5173').rstrip('/')
+
+        tran_id = str(data.get('tran_id') or request.query_params.get('tran_id') or '').strip()
+        val_id = str(data.get('val_id') or '').strip()
+        bank_tran_id = str(data.get('bank_tran_id') or '').strip()
+        card_type = str(data.get('card_type') or data.get('card_issuer') or 'SSLCommerz Sandbox').strip()
+
+        order = SubscriptionOrder.objects.filter(tran_id=tran_id).first() if tran_id else None
+        if order:
+            if outcome in ('success', 'ipn') and str(data.get('status') or 'VALID').upper() in ('VALID', 'VALIDATED', 'SUCCESS'):
+                store_id = (os.environ.get('SSLCZ_STORE_ID') or '').strip()
+                store_pass = (os.environ.get('SSLCZ_STORE_PASS') or '').strip()
+                is_live = str(os.environ.get('SSLCZ_IS_LIVE') or 'false').lower() == 'true'
+                verified = True
+                val_data = dict(data)
+                if val_id and store_id and store_pass:
+                    try:
+                        val_host = 'https://securepay.sslcommerz.com' if is_live else 'https://sandbox.sslcommerz.com'
+                        val_url = (
+                            f"{val_host}/validator/api/validationserverAPI.php?"
+                            f"val_id={urllib.parse.quote(val_id)}&store_id={urllib.parse.quote(store_id)}"
+                            f"&store_passwd={urllib.parse.quote(store_pass)}&v=1&format=json"
+                        )
+                        with urllib.request.urlopen(val_url, timeout=12.0) as vresp:
+                            val_data = json.loads(vresp.read().decode('utf-8'))
+                        verified = str(val_data.get('status') or '').upper() in ('VALID', 'VALIDATED')
+                    except Exception as verr:
+                        print(f"SSLCommerz validation check warning: {verr}")
+
+                if verified:
+                    _activate_subscription_order(
+                        order,
+                        payment_method=card_type or 'SSLCommerz Sandbox',
+                        val_id=val_id,
+                        bank_tran_id=bank_tran_id,
+                        raw_payload=val_data
+                    )
+                else:
+                    order.status = 'Failed'
+                    order.gateway_raw_response = val_data
+                    order.save()
+                    outcome = 'fail'
+            elif outcome == 'cancel':
+                order.status = 'Cancelled'
+                order.save()
+            else:
+                order.status = 'Failed'
+                order.save()
+
+        if outcome == 'ipn':
+            return Response({'received': True, 'tran_id': tran_id}, status=status.HTTP_200_OK)
+        return HttpResponseRedirect(f"{frontend_origin}/payment-result?status={outcome}&tran_id={tran_id}")
+
+    def post(self, request):
+        return self._handle(request)
+
+    def get(self, request):
+        return self._handle(request)
+
+
+class SandboxPaymentCompleteView(APIView):
+    """
+    POST /api/auth/payment/sandbox/complete/
+    Completes a pending checkout in QGenix's Free Sandbox Simulator (bKash / Nagad / Rocket / Visa / Mastercard).
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        import uuid
+
+        tran_id = str(request.data.get('tran_id') or '').strip()
+        action = str(request.data.get('action') or 'success').strip().lower()
+        payment_method = str(request.data.get('payment_method') or 'bKash Sandbox').strip()
+        account_ref = str(request.data.get('account_ref') or '').strip()
+
+        if not tran_id:
+            return Response({'error': 'tran_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        order = SubscriptionOrder.objects.filter(tran_id=tran_id).first()
+        if not order:
+            return Response({'error': 'Transaction order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if action == 'success':
+            if order.status != 'Active':
+                sim_val_id = f"VAL-{uuid.uuid4().hex[:10].upper()}"
+                sim_bank_id = f"SBX-{uuid.uuid4().hex[:8].upper()}"
+                _activate_subscription_order(
+                    order,
+                    payment_method=payment_method,
+                    val_id=sim_val_id,
+                    bank_tran_id=sim_bank_id,
+                    raw_payload={'sandbox_method': payment_method, 'account_ref': account_ref[-4:] if account_ref else 'TEST'}
+                )
+        elif action == 'cancel':
+            order.status = 'Cancelled'
+            order.payment_method = payment_method
+            order.save()
+        else:
+            order.status = 'Failed'
+            order.payment_method = payment_method
+            order.save()
+
+        return Response({
+            'success': action == 'success',
+            'status': action,
+            'order': _serialize_subscription_order(order)
+        }, status=status.HTTP_200_OK)
+
+
+class PaymentStatusView(APIView):
+    """GET /api/auth/payment/status/?tran_id=... -> returns verified subscription order status & invoice."""
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        tran_id = str(request.query_params.get('tran_id') or '').strip()
+        if not tran_id:
+            return Response({'error': 'tran_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        order = SubscriptionOrder.objects.filter(tran_id=tran_id).first()
+        if not order:
+            return Response({'error': 'Order not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response({'order': _serialize_subscription_order(order)}, status=status.HTTP_200_OK)
+
+
+class PremiumMemberListView(APIView):
+    """
+    GET /api/auth/premium-members/ -> returns live purchased SubscriptionOrders from DB.
+    POST /api/auth/premium-members/ -> extends/renews an existing DB subscription order by +1 Year.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        orders = SubscriptionOrder.objects.filter(status__in=['Active', 'Expiring Soon', 'Expired']).order_by('-created_at')
+        members = [_serialize_subscription_order(o) for o in orders]
+        total_bdt = sum(float(o.amount_bdt) for o in orders if o.status in ('Active', 'Expiring Soon'))
+        return Response({
+            'count': len(members),
+            'total_revenue_bdt': total_bdt,
+            'members': members
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        from datetime import timedelta
+        tran_id = str(request.data.get('tran_id') or request.data.get('id') or '').strip()
+        order = SubscriptionOrder.objects.filter(models.Q(tran_id=tran_id) | models.Q(member_id=tran_id)).first()
+        if not order:
+            return Response({'error': 'Subscription order not found in database.'}, status=status.HTTP_404_NOT_FOUND)
+        base_date = order.expiry_date or datetime.now().date()
+        order.expiry_date = base_date + timedelta(days=365)
+        order.status = 'Active'
+        order.save()
+        return Response({'success': True, 'member': _serialize_subscription_order(order)}, status=status.HTTP_200_OK)
+

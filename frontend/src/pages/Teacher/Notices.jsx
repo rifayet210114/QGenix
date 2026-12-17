@@ -16,7 +16,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Bell, Search, SlidersHorizontal, ChevronRight, Download, FileText, 
   Calendar, Clock, User, Mail, ChevronLeft, AlertTriangle, Info,
-  PlusCircle, Trash2, Send, CheckCircle2, RefreshCw
+  PlusCircle, Trash2, Send, CheckCircle2, RefreshCw, X
 } from 'lucide-react';
 import Card from '../../components/Card';
 import { useDeleteConfirm } from '../../contexts/DeleteConfirmContext';
@@ -180,15 +180,9 @@ export default function TeacherNotices() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
 
-  // Active notice focus
-  const [selectedNoticeId, setSelectedNoticeId] = useState(() => {
-    const saved = localStorage.getItem('qgenix_notices');
-    const list = saved ? JSON.parse(saved) : initialNoticesData;
-    return list[0]?.id || 1;
-  });
-
-  // Mobile split view state
-  const [mobileDetailActive, setMobileDetailActive] = useState(false);
+  // Active popup notice state (null = closed)
+  const [selectedNoticeId, setSelectedNoticeId] = useState(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Form states
   const [pubTitle, setPubTitle] = useState('');
@@ -363,7 +357,7 @@ export default function TeacherNotices() {
           setSelectedNoticeId(null);
         }
 
-        setMobileDetailActive(false);
+        setIsDetailModalOpen(false);
         triggerToast('Notice deleted successfully.');
       }
     });
@@ -424,15 +418,15 @@ export default function TeacherNotices() {
         }
 
         .notice-list-item:hover {
-          background: rgba(255, 255, 255, 0.045);
+          background: rgba(56, 189, 248, 0.08);
           transform: translateY(-2px);
-          border-color: rgba(139, 92, 246, 0.25);
+          border-color: rgba(56, 189, 248, 0.28);
         }
 
         .notice-list-item-selected {
-          background: rgba(139, 92, 246, 0.08) !important;
-          border-color: rgba(139, 92, 246, 0.4) !important;
-          box-shadow: 0 4px 15px rgba(139, 92, 246, 0.1);
+          background: rgba(14, 165, 233, 0.14) !important;
+          border-color: rgba(56, 189, 248, 0.42) !important;
+          box-shadow: 0 4px 16px rgba(14, 165, 233, 0.16);
         }
 
         body.light-mode .notice-list-item {
@@ -490,10 +484,27 @@ export default function TeacherNotices() {
         .badge-admin { background: rgba(245, 158, 11, 0.12); color: #F59E0B; }
 
         .notices-scroll-pane {
-          max-height: 520px;
+          max-height: 560px;
           overflow-y: auto;
           scrollbar-width: thin;
+          scrollbar-color: rgba(56, 189, 248, 0.24) transparent;
           padding-right: 4px;
+        }
+        body.light-mode .notices-scroll-pane {
+          scrollbar-color: rgba(36, 70, 46, 0.24) transparent;
+        }
+        .notices-scroll-pane::-webkit-scrollbar {
+          width: 6px;
+        }
+        .notices-scroll-pane::-webkit-scrollbar-track {
+          background: transparent !important;
+        }
+        .notices-scroll-pane::-webkit-scrollbar-thumb {
+          background: rgba(56, 189, 248, 0.24);
+          border-radius: 999px;
+        }
+        body.light-mode .notices-scroll-pane::-webkit-scrollbar-thumb {
+          background: rgba(36, 70, 46, 0.24);
         }
 
         .tabs-notices-bar {
@@ -606,245 +617,103 @@ export default function TeacherNotices() {
          ======================================================================= */}
       <AnimatePresence mode="wait">
         
-        {/* TAB 1: NOTICE FEED split-pane */}
+        {/* TAB 1: FULL-WIDTH NOTICE BOARD FEED + POPUP DETAILS */}
         {activeTab === 'feed' && (
           <motion.div
             key="feed-tab"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px' }}
-            className="lg:grid-cols-[1.2fr_1.8fr] w-full"
+            style={{ width: '100%' }}
           >
-            
-            {/* Left: Notices Scroll List */}
-            <div className={`flex flex-col gap-4 ${mobileDetailActive ? 'hidden lg:flex' : 'flex'}`}>
-              <Card title="Circulars & Broadcasts Index">
-                
-                {/* Search & Filters */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
-                  <div style={{ position: 'relative' }}>
-                    <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                    <input 
-                      type="text"
-                      placeholder="Search notices..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="input-field"
-                      style={{ paddingLeft: '38px', borderRadius: '12px', fontSize: '0.82rem', height: '36px' }}
-                    />
-                  </div>
-
-                  <div className="notices-filter-bar" style={{ padding: '4px' }}>
-                    {['All', 'Urgent', 'Academic', 'Administrative'].map(cat => (
-                      <button
-                        key={cat}
-                        onClick={() => setActiveCategory(cat)}
-                        className={`filter-btn ${activeCategory === cat ? 'filter-btn-active' : ''}`}
-                        style={{ padding: '6px 12px', fontSize: '0.78rem', borderRadius: '8px' }}
-                      >
-                        {cat}
-                      </button>
-                    ))}
-                  </div>
+            <Card className="glass-card-notices" style={{ padding: '28px', width: '100%' }}>
+              {/* Full-Width Search & Category Filter Toolbar */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '22px' }}>
+                <div style={{ position: 'relative', flex: '1 1 280px', maxWidth: '460px' }}>
+                  <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                  <input 
+                    type="text"
+                    placeholder="Search notices..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="input-field"
+                    style={{ paddingLeft: '38px', borderRadius: '12px', fontSize: '0.85rem', height: '40px' }}
+                  />
                 </div>
 
-                <div className="notices-scroll-pane flex flex-col gap-3">
-                  {filteredNotices.length === 0 ? (
-                    <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-                      No notices matched your criteria.
-                    </div>
-                  ) : (
-                    filteredNotices.map((notice) => {
-                      const isSelected = notice.id === selectedNoticeId;
-                      const badgeClass = notice.category === 'Urgent' ? 'badge-urgent' :
-                                         notice.category === 'Academic' ? 'badge-academic' :
-                                         notice.category === 'Events' ? 'badge-events' : 'badge-admin';
+                <div className="notices-filter-bar" style={{ padding: '4px' }}>
+                  {['All', 'Urgent', 'Academic', 'Administrative'].map(cat => (
+                    <button
+                      key={cat}
+                      onClick={() => setActiveCategory(cat)}
+                      className={`filter-btn ${activeCategory === cat ? 'filter-btn-active' : ''}`}
+                      style={{ padding: '7px 14px', fontSize: '0.8rem', borderRadius: '8px' }}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                      return (
-                        <div
-                          key={notice.id}
-                          onClick={() => {
-                            setSelectedNoticeId(notice.id);
-                            setMobileDetailActive(true);
-                          }}
-                          className={`notice-list-item ${isSelected ? 'notice-list-item-selected' : ''}`}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.65rem', fontWeight: '800', padding: '3px 8px', borderRadius: '6px', textTransform: 'uppercase' }} className={badgeClass}>
+              {/* Full-Screen Notice Cards Grid */}
+              {filteredNotices.length === 0 ? (
+                <div style={{ padding: '56px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                  No notices matched your criteria.
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
+                    gap: '16px',
+                    width: '100%'
+                  }}
+                >
+                  {filteredNotices.map((notice) => {
+                    const isSelected = isDetailModalOpen && notice.id === selectedNoticeId;
+                    const badgeClass = notice.category === 'Urgent' ? 'badge-urgent' :
+                                       notice.category === 'Academic' ? 'badge-academic' :
+                                       notice.category === 'Events' ? 'badge-events' : 'badge-admin';
+
+                    return (
+                      <div
+                        key={notice.id}
+                        onClick={() => {
+                          setSelectedNoticeId(notice.id);
+                          setIsDetailModalOpen(true);
+                        }}
+                        className={`notice-list-item ${isSelected ? 'notice-list-item-selected' : ''}`}
+                        style={{ justifyContent: 'space-between', minHeight: '150px' }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                            <span style={{ fontSize: '0.68rem', fontWeight: '800', padding: '3px 9px', borderRadius: '6px', textTransform: 'uppercase' }} className={badgeClass}>
                               {notice.category}
                             </span>
-                            
-                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>{notice.date}</span>
+                            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>{notice.date}</span>
                           </div>
 
-                          <div>
-                            <h4 style={{ margin: '0 0 4px 0', fontSize: '0.88rem', fontWeight: 'bold', color: 'var(--text-primary)', lineHeight: 1.3 }}>
-                              {notice.title}
-                            </h4>
-                            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.4 }}>
-                              {notice.content}
-                            </p>
-                          </div>
+                          <h4 style={{ margin: '0 0 6px 0', fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.35 }}>
+                            {notice.title}
+                          </h4>
+                          <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.45 }}>
+                            {notice.content}
+                          </p>
+                        </div>
 
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-color)', paddingTop: '8px', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                            <span>Sender: {(notice.sender || notice.author || 'Admin').substring(0, 18)}</span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <span>Batch: {notice.targetBatch || 'All'}</span>
-                              <ChevronRight size={12} className="text-violet-500" />
-                            </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-color)', paddingTop: '10px', marginTop: '6px', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                          <span>Sender: {(notice.sender || notice.author || 'Admin').substring(0, 24)}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--accent-secondary)', fontWeight: 600 }}>
+                            <span>Batch: {notice.targetBatch || 'All'}</span>
+                            <ChevronRight size={14} />
                           </div>
                         </div>
-                      );
-                    })
-                  )}
-                </div>
-
-              </Card>
-            </div>
-
-            {/* Right: Detailed Notice Panel */}
-            <div className={`flex flex-col gap-4 ${!mobileDetailActive ? 'hidden lg:flex' : 'flex'}`}>
-              {selectedNotice ? (
-                <Card 
-                  title={
-                    <div className="flex items-center gap-3">
-                      <button 
-                        onClick={() => setMobileDetailActive(false)}
-                        className="lg:hidden flex items-center justify-center p-2 rounded-xl"
-                        style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
-                      >
-                        <ChevronLeft size={16} />
-                      </button>
-                      <span>Notice Inspector</span>
-                    </div>
-                  }
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginTop: '12px' }}>
-                    
-                    <div>
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.68rem', fontWeight: '800', padding: '4px 10px', borderRadius: '8px', textTransform: 'uppercase', display: 'inline-block' }} className={
-                          selectedNotice.category === 'Urgent' ? 'badge-urgent' :
-                          selectedNotice.category === 'Academic' ? 'badge-academic' : 'badge-admin'
-                        }>
-                          {selectedNotice.category} Notice
-                        </span>
-                        
-                        <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', padding: '3px 8px', borderRadius: '6px' }}>
-                          Target: {selectedNotice.targetSemester || 'All'} Sem • {selectedNotice.targetBatch || 'All'} Batch
-                        </span>
                       </div>
-                      
-                      <h3 style={{ margin: '12px 0 0 0', fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.35 }}>
-                        {selectedNotice.title}
-                      </h3>
-                    </div>
-
-                    {/* Sender Profile Header */}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '16px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '16px', alignItems: 'center' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(139, 92, 246, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8B5CF6', fontWeight: 'bold' }}>
-                        <User size={18} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: '180px' }}>
-                        <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-primary)' }}>{selectedNotice.sender || selectedNotice.author || 'Office of the Administrator'}</h4>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginTop: '2px' }}>{selectedNotice.senderRole || 'Official Administration'} ({selectedNotice.senderEmail || 'admin@qgenix.edu'})</span>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                        <span style={{ fontWeight: '700' }} className="flex items-center gap-1">
-                          <Calendar size={12} />
-                          {selectedNotice.date}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock size={12} />
-                          {selectedNotice.time || '10:00 AM'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Content Body */}
-                    <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '20px' }}>
-                      <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
-                        {selectedNotice.content}
-                      </p>
-                    </div>
-
-                    {/* Attachments */}
-                    <div>
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-primary)' }}>
-                        ATTACHMENTS
-                      </h4>
-
-                      {attachmentsList.length === 0 ? (
-                        <div style={{ padding: '12px', background: 'rgba(255,255,255,0.01)', border: '1px dashed var(--border-color)', borderRadius: '12px', color: 'var(--text-muted)', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <Info size={14} />
-                          <span>No attachment files referenced with this circular.</span>
-                        </div>
-                      ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          {attachmentsList.map((file, idx) => (
-                            <div 
-                              key={idx}
-                              style={{ padding: '10px 14px', borderRadius: '10px', background: 'rgba(255,255,255,0.015)', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}
-                            >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <FileText size={16} style={{ color: '#8B5CF6' }} />
-                                <div>
-                                  <span style={{ fontWeight: 'bold', color: 'var(--text-primary)' }}>{file.name}</span>
-                                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>{file.size}</span>
-                                </div>
-                              </div>
-
-                              <button 
-                                type="button"
-                                onClick={() => triggerAttachmentDownload(file.name)}
-                                style={{
-                                  background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(59, 130, 246, 0.05) 100%)',
-                                  border: '1px solid rgba(139, 92, 246, 0.25)',
-                                  borderRadius: '8px',
-                                  padding: '5px 12px',
-                                  fontSize: '0.75rem',
-                                  color: 'var(--text-primary)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '6px',
-                                  fontWeight: '700'
-                                }}
-                              >
-                                <Download size={12} />
-                                <span>Get</span>
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Delete capability if posted by the logged-in teacher */}
-                    {((selectedNotice.sender && selectedNotice.sender.toLowerCase() === teacherName.toLowerCase()) ||
-                      (selectedNotice.author && selectedNotice.author.toLowerCase() === teacherName.toLowerCase())) && (
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
-                        <button
-                          onClick={() => handleDeleteNotice(selectedNotice.id)}
-                          className="btn btn-secondary flex items-center gap-1"
-                          style={{ borderColor: 'rgba(239, 68, 68, 0.4)', color: '#EF4444', padding: '6px 14px', borderRadius: '8px', fontSize: '0.8rem' }}
-                        >
-                          <Trash2 size={14} />
-                          <span>Delete Broadcast</span>
-                        </button>
-                      </div>
-                    )}
-
-                  </div>
-                </Card>
-              ) : (
-                <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  Select an announcement to display detailed descriptions.
+                    );
+                  })}
                 </div>
               )}
-            </div>
-
+            </Card>
           </motion.div>
         )}
 
@@ -855,7 +724,7 @@ export default function TeacherNotices() {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            style={{ width: '100%', maxWidth: '800px', margin: '0 auto' }}
+            style={{ width: '100%' }}
           >
             <Card title="Broadcast & Publish Official Notice" className="glass-card-notices" style={{ padding: '28px' }}>
               
@@ -1014,6 +883,168 @@ export default function TeacherNotices() {
         )}
 
       </AnimatePresence>
+
+      {/* ==================== NOTICE DETAIL POP-UP MODAL ==================== */}
+      {isDetailModalOpen && selectedNotice && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(2, 8, 22, 0.72)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: '20px'
+          }}
+          onClick={() => setIsDetailModalOpen(false)}
+        >
+          <div
+            className="glass-panel"
+            style={{
+              width: '100%',
+              maxWidth: '680px',
+              maxHeight: '88vh',
+              overflowY: 'auto',
+              padding: '28px',
+              borderRadius: '20px',
+              border: '1px solid var(--border-color-light)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '18px' }}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span
+                  style={{ fontSize: '0.7rem', fontWeight: '800', padding: '4px 10px', borderRadius: '8px', textTransform: 'uppercase', display: 'inline-block' }}
+                  className={
+                    selectedNotice.category === 'Urgent' ? 'badge-urgent' :
+                    selectedNotice.category === 'Academic' ? 'badge-academic' :
+                    selectedNotice.category === 'Events' ? 'badge-events' : 'badge-admin'
+                  }
+                >
+                  {selectedNotice.category} Notice
+                </span>
+
+                <span style={{ fontSize: '0.74rem', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: '6px' }}>
+                  Target: {selectedNotice.targetSemester || 'All'} Sem • {selectedNotice.targetBatch || 'All'} Batch
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsDetailModalOpen(false)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px', flexShrink: 0 }}
+                aria-label="Close notice details"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <h3 style={{ margin: '0 0 18px 0', fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.35 }}>
+              {selectedNotice.title}
+            </h3>
+
+            {/* Sender Profile Header */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)', borderRadius: '14px', alignItems: 'center', marginBottom: '20px' }}>
+              <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(14, 165, 233, 0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary)', fontWeight: 'bold', flexShrink: 0 }}>
+                <User size={18} />
+              </div>
+              <div style={{ flex: 1, minWidth: '180px' }}>
+                <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '700', color: 'var(--text-primary)' }}>
+                  {selectedNotice.sender || selectedNotice.author || 'Office of the Administrator'}
+                </h4>
+                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'block', marginTop: '2px' }}>
+                  {selectedNotice.senderRole || 'Official Administration'} ({selectedNotice.senderEmail || 'admin@qgenix.edu'})
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                <span style={{ fontWeight: '700' }} className="flex items-center gap-1">
+                  <Calendar size={12} />
+                  {selectedNotice.date}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Clock size={12} />
+                  {selectedNotice.time || '10:00 AM'}
+                </span>
+              </div>
+            </div>
+
+            {/* Content Body */}
+            <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '20px', marginBottom: '20px' }}>
+              <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--text-secondary)', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
+                {selectedNotice.content}
+              </p>
+            </div>
+
+            {/* Attachments */}
+            <div>
+              <h4 style={{ margin: '0 0 10px 0', fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-primary)', letterSpacing: '0.03em' }}>
+                ATTACHMENTS
+              </h4>
+
+              {attachmentsList.length === 0 ? (
+                <div style={{ padding: '12px', background: 'rgba(255,255,255,0.01)', border: '1px dashed var(--border-color)', borderRadius: '12px', color: 'var(--text-muted)', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Info size={14} />
+                  <span>No attachment files referenced with this circular.</span>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {attachmentsList.map((file, idx) => (
+                    <div
+                      key={idx}
+                      style={{ padding: '10px 14px', borderRadius: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <FileText size={16} style={{ color: 'var(--accent-primary)' }} />
+                        <div>
+                          <span style={{ fontWeight: 'bold', color: 'var(--text-primary)' }}>{file.name}</span>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>{file.size}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => triggerAttachmentDownload(file.name)}
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 12px', fontSize: '0.76rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+                      >
+                        <Download size={13} />
+                        <span>Get</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', borderTop: '1px solid var(--border-color)', paddingTop: '18px', marginTop: '20px' }}>
+              {((selectedNotice.sender && selectedNotice.sender.toLowerCase() === teacherName.toLowerCase()) ||
+                (selectedNotice.author && selectedNotice.author.toLowerCase() === teacherName.toLowerCase())) && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteNotice(selectedNotice.id)}
+                  className="btn btn-secondary"
+                  style={{ borderColor: 'rgba(239, 68, 68, 0.4)', color: '#EF4444', padding: '7px 14px', borderRadius: '10px', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Trash2 size={14} />
+                  <span>Delete Broadcast</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setIsDetailModalOpen(false)}
+                style={{ padding: '7px 18px', borderRadius: '10px', fontSize: '0.82rem' }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

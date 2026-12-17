@@ -51,7 +51,12 @@ from .views import (
     StudentAllocatedCoursesView,
     AssignmentViewSet,
     FacultyLeaveView,
-    EvaluateExamSubmissionView
+    EvaluateExamSubmissionView,
+    PaymentInitView,
+    SSLCommerzCallbackView,
+    SandboxPaymentCompleteView,
+    PaymentStatusView,
+    PremiumMemberListView
 )
 
 router = DefaultRouter()
@@ -126,6 +131,12 @@ urlpatterns = [
     path('bulk-create-users/', BulkCreateUsersView.as_view(), name='bulk-create-users'),
     # Admin Routine Bulk Excel/CSV Timetable Creation
     path('bulk-create-routines/', BulkCreateRoutinesView.as_view(), name='bulk-create-routines'),
+    # Payment Gateway (SSLCommerz Sandbox + Free QGenix Sandbox) & Live Premium Subscriptions
+    path('payment/init/', PaymentInitView.as_view(), name='payment-init'),
+    path('payment/sslcommerz/callback/', SSLCommerzCallbackView.as_view(), name='payment-sslcommerz-callback'),
+    path('payment/sandbox/complete/', SandboxPaymentCompleteView.as_view(), name='payment-sandbox-complete'),
+    path('payment/status/', PaymentStatusView.as_view(), name='payment-status'),
+    path('premium-members/', PremiumMemberListView.as_view(), name='premium-members'),
     # Admin User & Academics CRUD routes
     path('', include(router.urls)),
 ]

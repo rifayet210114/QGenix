@@ -721,3 +721,98 @@ class AssignmentSubmission(models.Model):
 
     def __str__(self):
         return f"{self.student_uid} -> {self.assignment.title} [{self.status}]"
+
+
+class SubscriptionOrder(models.Model):
+    """
+    Real-time SaaS Purchase Orders & Sandbox/SSLCommerz Payment Transactions
+    triggered when institutions/clients subscribe from the GetStarted pricing page.
+    """
+    STATUS_CHOICES = (
+        ('Pending', 'Pending'),
+        ('Active', 'Active'),
+        ('Failed', 'Failed'),
+        ('Cancelled', 'Cancelled'),
+        ('Expired', 'Expired'),
+    )
+
+    tran_id = models.CharField(max_length=80, unique=True)
+    member_id = models.CharField(max_length=40, blank=True, default='')
+    customer_name = models.CharField(max_length=150)
+    customer_email = models.EmailField()
+    institution_name = models.CharField(max_length=200, blank=True, default='')
+    phone = models.CharField(max_length=40, blank=True, default='01700000000')
+    plan_id = models.CharField(max_length=40, default='pro')
+    plan_name = models.CharField(max_length=100, default='Pro Plan')
+    billing_cycle = models.CharField(max_length=30, default='Monthly')
+    amount_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    amount_bdt = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    payment_gateway = models.CharField(max_length=50, default='sslcommerz_sandbox')
+    payment_method = models.CharField(max_length=80, blank=True, default='Pending')
+    val_id = models.CharField(max_length=120, blank=True, default='')
+    bank_tran_id = models.CharField(max_length=120, blank=True, default='')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='Pending')
+    license_key = models.CharField(max_length=80, blank=True, default='')
+    invoice_no = models.CharField(max_length=80, blank=True, default='')
+    purchase_date = models.DateField(null=True, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
+    unlocked_perks = models.JSONField(default=list, blank=True)
+    gateway_raw_response = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'subscription_orders'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.tran_id} - {self.customer_name} ({self.plan_name} [{self.status}])"
+
+
+
+class SubscriptionOrder(models.Model):
+    """
+    Real-time SaaS Purchase Orders & Sandbox/SSLCommerz Payment Transactions
+    triggered when institutions/clients subscribe from the GetStarted pricing page.
+    """
+    STATUS_CHOICES = (
+        ('Pending', 'Pending'),
+        ('Active', 'Active'),
+        ('Failed', 'Failed'),
+        ('Cancelled', 'Cancelled'),
+        ('Expired', 'Expired'),
+    )
+
+    tran_id = models.CharField(max_length=80, unique=True)
+    member_id = models.CharField(max_length=40, blank=True, default='')
+    customer_name = models.CharField(max_length=150)
+    customer_email = models.EmailField()
+    institution_name = models.CharField(max_length=200, blank=True, default='')
+    phone = models.CharField(max_length=40, blank=True, default='01700000000')
+    plan_id = models.CharField(max_length=40, default='pro')
+    plan_name = models.CharField(max_length=100, default='Pro Plan')
+    billing_cycle = models.CharField(max_length=30, default='Monthly')
+    amount_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    amount_bdt = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    payment_gateway = models.CharField(max_length=50, default='sslcommerz_sandbox')
+    payment_method = models.CharField(max_length=80, blank=True, default='Pending')
+    val_id = models.CharField(max_length=120, blank=True, default='')
+    bank_tran_id = models.CharField(max_length=120, blank=True, default='')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='Pending')
+    license_key = models.CharField(max_length=80, blank=True, default='')
+    invoice_no = models.CharField(max_length=80, blank=True, default='')
+    purchase_date = models.DateField(null=True, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
+    unlocked_perks = models.JSONField(default=list, blank=True)
+    gateway_raw_response = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'subscription_orders'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.tran_id} - {self.customer_name} ({self.plan_name} [{self.status}])"
+
+

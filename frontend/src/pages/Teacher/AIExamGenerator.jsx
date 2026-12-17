@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Card from '../../components/Card';
 import { 
   BrainCircuit, Settings, Eye, Download, CheckCircle2, FileText, CheckSquare, 
   Plus, Trash2, Edit3, BookOpen, Layers, Sparkles, RefreshCw, X, Check,
   Share2, FileDown, HelpCircle, AlertCircle, Grid, Table, Printer, Sliders,
   Users, Shuffle, Search, ShieldCheck, UserCheck,
-  GraduationCap, SlidersHorizontal
+  GraduationCap, SlidersHorizontal, Upload
 } from 'lucide-react';
 import { 
   downloadEntranceModelQuestionPDF, 
@@ -137,6 +137,12 @@ export default function AIExamGenerator() {
   const [generationError, setGenerationError] = useState('');
   const [generationProvider, setGenerationProvider] = useState('');
   const [hasPdfContext, setHasPdfContext] = useState(false);
+  const [sourceFormat, setSourceFormat] = useState('');
+  const [usedVisionPdf, setUsedVisionPdf] = useState(false);
+  const [isFallbackMode, setIsFallbackMode] = useState(false);
+  const [fallbackReason, setFallbackReason] = useState('');
+  const [isUploadingResource, setIsUploadingResource] = useState(false);
+  const quickUploadInputRef = useRef(null);
 
   // Generated Questions Array (MCQs or flattened list)
   const [questions, setQuestions] = useState([]);
@@ -186,7 +192,10 @@ export default function AIExamGenerator() {
           setSelectedResourceId(first.id);
           setSourceFileName(first.file_name || first.title);
           if (first.course_code) setCourseCode(first.course_code);
-          if (first.course_title) setCourseTitle(first.course_title);
+          if (first.course_title) {
+            setCourseTitle(first.course_title);
+            setSubject(first.course_title);
+          }
           const pCount = Math.max(1, Number(first.page_count) || 1);
           setStartPage(1);
           setEndPage(pCount);
@@ -222,6 +231,60 @@ export default function AIExamGenerator() {
       setStartPage(1);
       setEndPage(1);
       setPageOrVolume('All');
+    }
+  };
+
+  // Direct Upload inside Question Generator (supports PDF, DOC, DOCX, PPT, PPTX, TXT)
+  const handleQuickResourceUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingResource(true);
+    setGenerationError('');
+
+    try {
+      const token = localStorage.getItem('access') || localStorage.getItem('token');
+      const idParam = user?.id || user?.institutional_id || user?.email;
+      const formData = new FormData();
+      formData.append('file', file);
+      if (idParam) formData.append('teacher_id', idParam);
+      formData.append('file_name', file.name);
+      formData.append('title', file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '));
+      formData.append('course_code', courseCode || 'GEN-101');
+      formData.append('course_title', courseTitle || subject || 'Course Material');
+      formData.append('description', `Uploaded directly in Questions Generator by ${teacherDisplayName}`);
+
+      const res = await fetch(`${API_BASE}/api/auth/teacher-resources/`, {
+        method: 'POST',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        body: formData
+      });
+
+      if (!res.ok) {
+        let msg = `Upload failed (HTTP ${res.status})`;
+        try {
+          const err = await res.json();
+          msg = err.error || err.detail || msg;
+        } catch (_) {}
+        throw new Error(msg);
+      }
+
+      const data = await res.json();
+      const created = data.resource;
+      if (created) {
+        setResources(prev => [created, ...prev]);
+        setSelectedResourceId(created.id);
+        setSourceFileName(created.file_name || created.title);
+        const pCount = Math.max(1, Number(created.page_count) || 1);
+        setStartPage(1);
+        setEndPage(pCount);
+        setPageOrVolume(`Pages 1 - ${pCount}`);
+        window.dispatchEvent(new CustomEvent('qgenix_teacher_resources_updated'));
+      }
+    } catch (err) {
+      setGenerationError(err.message || 'Could not upload document.');
+    } finally {
+      setIsUploadingResource(false);
+      if (quickUploadInputRef.current) quickUploadInputRef.current.value = '';
     }
   };
 
@@ -388,13 +451,21 @@ export default function AIExamGenerator() {
       }
 
       const data = await res.json();
+      const applyMeta = () => {
+        setGenerationProvider(data.provider || 'gemini');
+        setHasPdfContext(Boolean(data.has_pdf_context));
+        setSourceFormat(data.source_format || '');
+        setUsedVisionPdf(Boolean(data.used_vision_pdf));
+        setIsFallbackMode(Boolean(data.is_fallback || data.provider === 'document-content-engine'));
+        setFallbackReason(data.fallback_reason || '');
+      };
+
       if (data.exam_sets && data.exam_sets.length > 0) {
         setGeneratedExamSets(data.exam_sets);
         setActiveSetIdx(0);
         setQuestionSets(data.exam_sets[0].question_sets || []);
         setQuestions(data.exam_sets[0].questions || data.questions || []);
-        setGenerationProvider(data.provider || 'gemini');
-        setHasPdfContext(Boolean(data.has_pdf_context));
+        applyMeta();
         setStep(3); // Jump to Multi-Set Review Workbench
       } else if (data.question_sets && data.question_sets.length > 0) {
         const wrapped = [{ set_name: examSetNames[0] || setName || 'SET: A', question_sets: data.question_sets }];
@@ -402,16 +473,14 @@ export default function AIExamGenerator() {
         setActiveSetIdx(0);
         setQuestionSets(data.question_sets);
         setQuestions(data.questions || []);
-        setGenerationProvider(data.provider || 'gemini');
-        setHasPdfContext(Boolean(data.has_pdf_context));
+        applyMeta();
         setStep(3);
       } else if (data.questions && data.questions.length > 0) {
         const wrapped = [{ set_name: examSetNames[0] || setName || 'SET: A', questions: data.questions }];
         setGeneratedExamSets(wrapped);
         setActiveSetIdx(0);
         setQuestions(data.questions);
-        setGenerationProvider(data.provider || 'gemini');
-        setHasPdfContext(Boolean(data.has_pdf_context));
+        applyMeta();
         setStep(3);
       } else {
         throw new Error('No questions returned by the generator');
@@ -1250,11 +1319,41 @@ export default function AIExamGenerator() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <BookOpen size={18} style={{ color: '#8B5CF6' }} />
-                  <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f1f5f9' }}>Source Study Material / Textbook</span>
+                  <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f1f5f9' }}>Source Study Material (PDF, DOC/DOCX, PPT/PPTX, TXT)</span>
                 </div>
-                <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
-                  {resources.length} uploaded resources in database
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                    {resources.length} uploaded resources in database
+                  </span>
+                  <input
+                    ref={quickUploadInputRef}
+                    type="file"
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md"
+                    onChange={handleQuickResourceUpload}
+                    style={{ display: 'none' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => quickUploadInputRef.current?.click()}
+                    disabled={isUploadingResource}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 12px',
+                      borderRadius: '8px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      background: 'rgba(139, 92, 246, 0.16)',
+                      color: '#c4b5fd',
+                      border: '1px solid rgba(139, 92, 246, 0.4)',
+                      cursor: isUploadingResource ? 'wait' : 'pointer'
+                    }}
+                  >
+                    <Upload size={13} />
+                    {isUploadingResource ? 'Uploading...' : '+ Upload PDF / DOCX / PPTX'}
+                  </button>
+                </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
@@ -1272,7 +1371,7 @@ export default function AIExamGenerator() {
                     <option value="">-- No Source (AI Core Knowledge) --</option>
                     {resources.map(r => (
                       <option key={r.id} value={r.id}>
-                        {r.file_name || r.title} ({r.course_code || 'General'} • {r.page_count || 1} {r.file_type === 'PPTX' ? 'Slides' : 'Pages'})
+                        {r.file_name || r.title} ({r.course_code || 'General'} • {r.page_count || 1} {['PPT', 'PPTX'].includes(String(r.file_type || '').toUpperCase()) ? 'Slides' : 'Pages'})
                       </option>
                     ))}
                     {resources.length === 0 && (
@@ -1292,7 +1391,7 @@ export default function AIExamGenerator() {
                     </label>
                     {selectedResource && (
                       <span style={{ fontSize: '0.72rem', color: '#a78bfa', fontWeight: 700 }}>
-                        Max: {maxPages} {selectedResource.file_type === 'PPTX' ? 'Slides' : 'Pages'}
+                        Max: {maxPages} {['PPT', 'PPTX'].includes(String(selectedResource.file_type || '').toUpperCase()) ? 'Slides' : 'Pages'}
                       </span>
                     )}
                   </div>
@@ -1647,10 +1746,22 @@ export default function AIExamGenerator() {
                   </>
                 )}
               </div>
-              <div className="flex gap-2 items-center">
+              <div className="flex gap-2 items-center flex-wrap">
+                {isFallbackMode ? (
+                  <span
+                    title={fallbackReason || 'Gemini AI unavailable; template engine was used'}
+                    style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.16)', color: '#f59e0b', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <AlertCircle size={12} /> Fallback Mode{fallbackReason ? ` (${fallbackReason.slice(0, 60)})` : ''}
+                  </span>
+                ) : (
+                  <span style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: '4px', background: 'rgba(99, 102, 241, 0.16)', color: '#818cf8', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <Sparkles size={12} /> Gemini AI ({generationProvider || 'active'})
+                  </span>
+                )}
                 {hasPdfContext && (
                   <span style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <Check size={12} /> Generated from PDF ({pageOrVolume})
+                    <Check size={12} /> Extracted {sourceFormat || 'Document'}{usedVisionPdf ? ' + Vision' : ''} ({pageOrVolume})
                   </span>
                 )}
                 <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
