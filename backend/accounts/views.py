@@ -256,7 +256,7 @@ class DashboardStatsView(APIView):
         exam_sessions_count = ExamSession.objects.count()
 
         # Compute dynamic student distribution per department from real DB students
-        departments = Department.objects.all()
+        departments = Department.objects.all().order_by('id')
         colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EC4899', '#06B6D4']
         dept_distribution = []
         for idx, dept in enumerate(departments):
@@ -349,15 +349,38 @@ class DashboardStatsView(APIView):
                 'established': d.established
             })
 
+        # Helper for exact department-scoped batch student counting
+        import re as _re
+        def _norm_batch_token(val):
+            s = (val or '').strip().lower()
+            s = _re.sub(r'^batch\s+', '', s).strip()
+            return s.split('-')[0].strip()
+
+        dept_alias_map = {}
+        for d in departments:
+            aliases = {a.strip().lower() for a in [d.code, d.name] if a and a.strip()}
+            for a in list(aliases):
+                dept_alias_map[a] = aliases
+
+        all_db_students = list(CustomUser.objects.filter(role='STUDENT').values('department', 'batch'))
+
         # Serialized batches with dynamic student count (Exclude graduated batches from active cohorts!)
         batches_list = []
         for b in Batch.objects.exclude(status__in=['Graduate', 'Graduated']).order_by('-id'):
-            batch_keyword = b.name.replace('Batch ', '').split('-')[0].strip()
-            real_batch_students = CustomUser.objects.filter(
-                models.Q(batch__iexact=b.name) |
-                models.Q(batch__icontains=batch_keyword),
-                role='STUDENT'
-            ).count()
+            b_name_low = (b.name or '').strip().lower()
+            b_token = _norm_batch_token(b.name)
+            b_dept_low = (b.department or '').strip().lower()
+            b_dept_aliases = dept_alias_map.get(b_dept_low, {b_dept_low} if b_dept_low else set())
+
+            real_batch_students = 0
+            for stu in all_db_students:
+                stu_dept_low = (stu['department'] or '').strip().lower()
+                if b_dept_aliases and stu_dept_low not in b_dept_aliases:
+                    continue
+                stu_batch_low = (stu['batch'] or '').strip().lower()
+                stu_token = _norm_batch_token(stu['batch'])
+                if stu_batch_low == b_name_low or (b_token and stu_token and stu_token == b_token):
+                    real_batch_students += 1
 
             # Dynamically parse all sections entered by admin
             if b.sections:
@@ -556,7 +579,7 @@ class DashboardStatsView(APIView):
             for a in ClassAttendance.objects.all().order_by('-id')
         ]
 
-        return Response({
+        response = Response({
             'total_students': total_students,
             'active_teachers': active_teachers,
             'total_admins': total_admins,
@@ -621,6 +644,8 @@ class DashboardStatsView(APIView):
                 'teacher_email_format': '@diit.edu.bd'
             }
         })
+        response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return response
 
 def check_email_format(email, role):
     if not email:
@@ -723,6 +748,10 @@ class AdminUserViewSet(viewsets.ModelViewSet):
             data['institutional_id'] = inst_id
         if 'id' in data and not str(data['id']).isdigit():
             data.pop('id', None)
+
+        # New students always start with 0.00 stored CGPA; live CGPA is averaged from real semester results
+        if raw_role == 'STUDENT':
+            data['cgpa'] = '0.00'
 
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
@@ -833,15 +862,171 @@ class AdminUserViewSet(viewsets.ModelViewSet):
             return Response({'message': 'User removed from DB successfully', 'id': lookup}, status=status.HTTP_200_OK)
         return super().destroy(request, *args, **kwargs)
 
+
+class BulkCreateUsersView(APIView):
+    """
+    POST /api/auth/bulk-create-users/
+    Bulk creates Student or Teacher accounts from parsed Excel/CSV rows directly in DB.
+    Validates uniqueness, institutional email format, and returns per-row create/skip diagnostics.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        raw_role = str(request.data.get('role') or 'STUDENT').strip().upper()
+        if raw_role not in ('STUDENT', 'TEACHER'):
+            raw_role = 'STUDENT'
+
+        rows = request.data.get('users')
+        if not isinstance(rows, list) or len(rows) == 0:
+            return Response({'error': 'No user rows provided for import.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        created_users = []
+        errors = []
+
+        for idx, item in enumerate(rows, start=1):
+            if not isinstance(item, dict):
+                errors.append({'row': idx, 'error': 'Invalid row format.'})
+                continue
+
+            name = str(item.get('name') or item.get('full_name') or '').strip()
+            email = str(item.get('email') or '').strip().lower()
+            inst_id = str(item.get('institutional_id') or item.get('id') or '').strip()
+            raw_pw = str(item.get('password') or '').strip()
+            dept = str(item.get('dept') or item.get('department') or 'CSE').strip() or 'CSE'
+            batch = str(item.get('batch') or '').strip()
+            section = str(item.get('section') or 'A').strip() or 'A'
+            designation = str(item.get('designation') or 'Assistant Professor').strip() or 'Assistant Professor'
+            phone = str(item.get('phone_number') or item.get('phone') or '').strip()
+            reg_no = str(item.get('regNo') or item.get('registration_no') or '').strip()
+
+            if not name or not email or not inst_id:
+                errors.append({'row': idx, 'email': email, 'id': inst_id, 'error': 'Full Name, ID, and Institutional Email are required.'})
+                continue
+
+            is_valid_email, email_err = check_email_format(email, raw_role)
+            if not is_valid_email:
+                errors.append({'row': idx, 'email': email, 'id': inst_id, 'error': email_err})
+                continue
+
+            if raw_pw and len(raw_pw) < 6:
+                errors.append({'row': idx, 'email': email, 'id': inst_id, 'error': 'Password must be at least 6 characters.'})
+                continue
+
+            if CustomUser.objects.filter(email__iexact=email).exists():
+                errors.append({'row': idx, 'email': email, 'id': inst_id, 'error': f'Email "{email}" is already registered.'})
+                continue
+
+            if CustomUser.objects.filter(institutional_id__iexact=inst_id).exists():
+                errors.append({'row': idx, 'email': email, 'id': inst_id, 'error': f'ID "{inst_id}" is already registered.'})
+                continue
+
+            parts = name.split(' ', 1)
+            first_name = parts[0]
+            last_name = parts[1] if len(parts) > 1 else ''
+
+            base_username = ''.join(ch if ch.isalnum() or ch == '_' else '_' for ch in email.split('@')[0].lower()).strip('_') or 'user'
+            username = base_username
+            while CustomUser.objects.filter(username__iexact=username).exists():
+                username = f"{base_username}_{random.randint(100, 9999)}"
+
+            password_to_set = raw_pw or ('student123' if raw_role == 'STUDENT' else 'teacher123')
+
+            try:
+                user = CustomUser(
+                    username=username,
+                    email=email,
+                    first_name=first_name,
+                    last_name=last_name,
+                    role=raw_role,
+                    department=dept,
+                    institutional_id=inst_id,
+                    phone_number=phone,
+                    batch=batch if raw_role == 'STUDENT' else '',
+                    section=section.upper() if raw_role == 'STUDENT' else 'A',
+                    registration_no=reg_no if raw_role == 'STUDENT' else '',
+                    designation=designation if raw_role == 'TEACHER' else '',
+                    cgpa=0.00,
+                    is_active=True,
+                )
+                user.set_password(password_to_set)
+                user.save()
+                created_users.append(UserSerializer(user).data)
+            except Exception as exc:
+                errors.append({'row': idx, 'email': email, 'id': inst_id, 'error': str(exc)})
+
+        if created_users:
+            try:
+                AuditLog.objects.create(
+                    user='Admin (System Controller)',
+                    action=f"Bulk Excel Import ({len(created_users)} {raw_role.title()}s Created)",
+                    category='User Management',
+                    target=f"Created: {len(created_users)}, Skipped: {len(errors)}",
+                    timestamp=datetime.now().strftime('%I:%M %p'),
+                    status='Success'
+                )
+            except Exception:
+                pass
+
+        return Response({
+            'created_count': len(created_users),
+            'skipped_count': len(errors),
+            'created': created_users,
+            'errors': errors,
+        }, status=status.HTTP_200_OK if created_users else status.HTTP_400_BAD_REQUEST)
+
+
 class CourseViewSet(viewsets.ModelViewSet):
     queryset = Course.objects.all().order_by('code')
     serializer_class = CourseSerializer
     permission_classes = [permissions.AllowAny]
 
 class DepartmentViewSet(viewsets.ModelViewSet):
-    queryset = Department.objects.all().order_by('code')
+    queryset = Department.objects.all().order_by('id')
     serializer_class = DepartmentSerializer
     permission_classes = [permissions.AllowAny]
+
+    def perform_create(self, serializer):
+        dept = serializer.save()
+        try:
+            AuditLog.objects.create(
+                user='Admin (System Controller)',
+                action='Department Created',
+                category='Academic',
+                target=f"{dept.code} - {dept.name}",
+                timestamp=datetime.now().strftime('%I:%M %p'),
+                status='Success'
+            )
+        except Exception:
+            pass
+
+    def perform_update(self, serializer):
+        dept = serializer.save()
+        try:
+            AuditLog.objects.create(
+                user='Admin (System Controller)',
+                action='Department Updated',
+                category='Academic',
+                target=f"{dept.code} - {dept.name}",
+                timestamp=datetime.now().strftime('%I:%M %p'),
+                status='Success'
+            )
+        except Exception:
+            pass
+
+    def perform_destroy(self, instance):
+        target_label = f"{instance.code} - {instance.name}"
+        instance.delete()
+        try:
+            AuditLog.objects.create(
+                user='Admin (System Controller)',
+                action='Department Deleted',
+                category='Academic',
+                target=target_label,
+                timestamp=datetime.now().strftime('%I:%M %p'),
+                status='Success'
+            )
+        except Exception:
+            pass
 
 class GradingScaleRuleViewSet(viewsets.ModelViewSet):
     queryset = GradingScaleRule.objects.all().order_by('-min_marks')
@@ -1126,6 +1311,26 @@ class BatchViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         batch = serializer.save()
+        # Always compute student_count dynamically from real enrolled DB students (never trust hardcoded defaults)
+        import re as _re
+        b_name_low = (batch.name or '').strip().lower()
+        b_token = _re.sub(r'^batch\s+', '', b_name_low).strip().split('-')[0].strip()
+        dept_obj = Department.objects.filter(
+            models.Q(code__iexact=(batch.department or '').strip()) |
+            models.Q(name__iexact=(batch.department or '').strip())
+        ).first()
+        dept_aliases = {a.strip().lower() for a in [batch.department, dept_obj.code if dept_obj else '', dept_obj.name if dept_obj else ''] if a and a.strip()}
+        real_count = 0
+        for stu in CustomUser.objects.filter(role='STUDENT').values('department', 'batch'):
+            if dept_aliases and (stu['department'] or '').strip().lower() not in dept_aliases:
+                continue
+            s_low = (stu['batch'] or '').strip().lower()
+            s_tok = _re.sub(r'^batch\s+', '', s_low).strip().split('-')[0].strip()
+            if s_low == b_name_low or (b_token and s_tok and s_tok == b_token):
+                real_count += 1
+        if batch.student_count != real_count:
+            batch.student_count = real_count
+            batch.save(update_fields=['student_count'])
         try:
             AuditLog.objects.create(
                 user='Admin (System Controller)',
@@ -1366,6 +1571,124 @@ class ClassRoutineViewSet(viewsets.ModelViewSet):
             )
         except Exception:
             pass
+
+
+class BulkCreateRoutinesView(APIView):
+    """
+    POST /api/auth/bulk-create-routines/
+    Bulk creates ClassRoutine timetable slots from parsed Excel/CSV rows directly in DB.
+    Automatically detects Room & Instructor clashes against existing DB routines and batch rows.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    DAY_ALIASES = {
+        'sun': 'Sunday', 'sunday': 'Sunday',
+        'mon': 'Monday', 'monday': 'Monday',
+        'tue': 'Tuesday', 'tues': 'Tuesday', 'tuesday': 'Tuesday',
+        'wed': 'Wednesday', 'wednesday': 'Wednesday',
+        'thu': 'Thursday', 'thur': 'Thursday', 'thurs': 'Thursday', 'thursday': 'Thursday',
+        'fri': 'Friday', 'friday': 'Friday',
+        'sat': 'Saturday', 'saturday': 'Saturday',
+    }
+
+    def post(self, request):
+        rows = request.data.get('routines')
+        if not isinstance(rows, list) or len(rows) == 0:
+            return Response({'error': 'No routine rows provided for import.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing_slots = list(ClassRoutine.objects.values('day', 'time', 'room', 'teacher', 'course', 'batch'))
+        created_slots = []
+        errors = []
+        conflict_count = 0
+
+        for idx, item in enumerate(rows, start=1):
+            if not isinstance(item, dict):
+                errors.append({'row': idx, 'error': 'Invalid row format.'})
+                continue
+
+            raw_day = str(item.get('day') or '').strip()
+            day = self.DAY_ALIASES.get(raw_day.lower(), raw_day.title() if raw_day else '')
+            time_val = str(item.get('time') or '').strip()
+            course = str(item.get('course') or '').strip()
+            teacher = str(item.get('teacher') or '').strip()
+            room = str(item.get('room') or '').strip()
+            batch = str(item.get('batch') or '').strip()
+
+            if not day or not time_val or not course or not teacher or not room or not batch:
+                errors.append({
+                    'row': idx,
+                    'error': 'Day, Time, Course, Instructor, Room, and Batch are all required.'
+                })
+                continue
+
+            if day not in ('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'):
+                errors.append({'row': idx, 'error': f'Invalid weekday "{raw_day}".'})
+                continue
+
+            # Skip exact duplicate slot already scheduled
+            is_dup = any(
+                (s['day'] or '').strip().lower() == day.lower()
+                and (s['time'] or '').strip().lower() == time_val.lower()
+                and (s['course'] or '').strip().lower() == course.lower()
+                and (s['batch'] or '').strip().lower() == batch.lower()
+                for s in existing_slots
+            )
+            if is_dup:
+                errors.append({'row': idx, 'error': f'Duplicate slot already exists ({day} {time_val}, {course}).'})
+                continue
+
+            # Detect Room or Instructor clash
+            has_conflict = False
+            for s in existing_slots:
+                if (s['day'] or '').strip().lower() == day.lower() and (s['time'] or '').strip().lower() == time_val.lower():
+                    if (s['room'] or '').strip().lower() == room.lower() or (s['teacher'] or '').strip().lower() == teacher.lower():
+                        has_conflict = True
+                        break
+
+            try:
+                routine = ClassRoutine.objects.create(
+                    day=day,
+                    time=time_val,
+                    course=course,
+                    teacher=teacher,
+                    room=room,
+                    batch=batch,
+                    conflict=has_conflict,
+                )
+                existing_slots.append({
+                    'day': routine.day,
+                    'time': routine.time,
+                    'room': routine.room,
+                    'teacher': routine.teacher,
+                    'course': routine.course,
+                    'batch': routine.batch,
+                })
+                if has_conflict:
+                    conflict_count += 1
+                created_slots.append(ClassRoutineSerializer(routine).data)
+            except Exception as exc:
+                errors.append({'row': idx, 'error': str(exc)})
+
+        if created_slots:
+            try:
+                AuditLog.objects.create(
+                    user='Admin (System Controller)',
+                    action=f"Bulk Excel Routine Import ({len(created_slots)} Slots Created)",
+                    category='Routine',
+                    target=f"Created: {len(created_slots)}, Conflicts: {conflict_count}, Skipped: {len(errors)}",
+                    timestamp=datetime.now().strftime('%I:%M %p'),
+                    status='Warning' if conflict_count > 0 else 'Success'
+                )
+            except Exception:
+                pass
+
+        return Response({
+            'created_count': len(created_slots),
+            'skipped_count': len(errors),
+            'conflict_count': conflict_count,
+            'created': created_slots,
+            'errors': errors,
+        }, status=status.HTTP_200_OK if created_slots else status.HTTP_400_BAD_REQUEST)
 
 
 class CourseAllocationViewSet(viewsets.ModelViewSet):

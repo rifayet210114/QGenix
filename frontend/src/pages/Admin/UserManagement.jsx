@@ -54,6 +54,7 @@ import { getStudentDetailedRecord } from '../../utils/studentAcademicRecords';
 import { getFacultyDetailedRecord, fetchFacultyDetailedRecordFromDB } from '../../utils/facultyAcademicRecords';
 import { downloadFacultyAttendancePDF } from '../../utils/facultyAttendancePdf';
 import { downloadFacultyTimesheetPDF } from '../../utils/facultyTimesheetPdf';
+import { downloadBulkUserTemplate, parseBulkUserFile } from '../../utils/bulkUserExcel';
 import { API_BASE } from '../../config';
 import { useDeleteConfirm } from '../../contexts/DeleteConfirmContext';
 
@@ -71,7 +72,7 @@ export default function UserManagement() {
     editStudent, 
     deleteStudent, 
     toggleStudentStatus, 
-    bulkImportStudents, 
+    bulkImportUsers,
     addFaculty, 
     editFaculty, 
     deleteFaculty,
@@ -112,11 +113,16 @@ export default function UserManagement() {
 
   // Modals state
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [bulkRole, setBulkRole] = useState('Student'); // 'Student' | 'Teacher'
+  const [bulkParsedResult, setBulkParsedResult] = useState(null);
+  const [bulkParseError, setBulkParseError] = useState('');
+  const [isBulkDragActive, setIsBulkDragActive] = useState(false);
+  const [isBulkImporting, setIsBulkImporting] = useState(false);
+  const bulkFileInputRef = React.useRef(null);
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
   const [addModalRole, setAddModalRole] = useState('Student'); // 'Student' | 'Teacher'
   const [editingStudent, setEditingStudent] = useState(null);
   const [editingFaculty, setEditingFaculty] = useState(null);
-  const [bulkFileUploaded, setBulkFileUploaded] = useState(false);
   const [facultyBiometricMonth, setFacultyBiometricMonth] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -159,9 +165,32 @@ export default function UserManagement() {
     }
   };
 
+  // Active batches from DB (excluding graduated/archived cohorts)
+  const activeBatchOptions = (batches || []).filter(
+    b => !['graduate', 'graduated', 'archived'].includes((b.status || '').toLowerCase())
+  );
+
+  // Match active batches belonging to selected department (fallback to all active batches)
+  const getBatchOptionsForDept = (selectedDept) => {
+    const cleanDept = (selectedDept || '').trim().toLowerCase();
+    const matchedDeptObj = (departments || []).find(
+      d => (d.code || '').trim().toLowerCase() === cleanDept || (d.name || '').trim().toLowerCase() === cleanDept
+    );
+    const deptAliases = new Set(
+      [cleanDept, (matchedDeptObj?.code || '').trim().toLowerCase(), (matchedDeptObj?.name || '').trim().toLowerCase()].filter(Boolean)
+    );
+    const deptMatched = activeBatchOptions.filter(
+      b => deptAliases.has((b.dept || b.department || '').trim().toLowerCase())
+    );
+    return deptMatched.length > 0 ? deptMatched : activeBatchOptions;
+  };
+
   // Helper to open Add User modal in specific role mode (Student only vs Teacher only)
   const handleOpenAddUserModal = (targetRole) => {
     const roleToSet = targetRole || (activeTab === 'faculty' ? 'Teacher' : 'Student');
+    const defaultDept = (departments && departments[0]?.code) || 'CSE';
+    const deptBatches = getBatchOptionsForDept(defaultDept);
+    const defaultBatch = deptBatches[0]?.name || '';
     setAddModalRole(roleToSet);
     setFormData({
       id: '',
@@ -169,9 +198,8 @@ export default function UserManagement() {
       email: '',
       password: '',
       role: roleToSet,
-      dept: 'CSE',
-      batch: 'Batch 2024',
-      cgpa: '3.75',
+      dept: defaultDept,
+      batch: defaultBatch,
       designation: 'Assistant Professor',
       courseLoad: 3,
       profile_picture: '',
@@ -322,7 +350,6 @@ export default function UserManagement() {
     role: 'Student',
     dept: 'CSE',
     batch: 'Batch 2024',
-    cgpa: '3.75',
     designation: 'Assistant Professor',
     courseLoad: 3,
     profile_picture: '',
@@ -604,7 +631,7 @@ export default function UserManagement() {
         email: formData.email,
         dept: formData.dept,
         batch: formData.batch,
-        cgpa: formData.cgpa || '0.00',
+        cgpa: '0.00',
         password: assignedPassword,
         profile_picture: formData.profile_picture || '',
         status: 'Active'
@@ -673,15 +700,15 @@ export default function UserManagement() {
     }
 
     setIsAddUserModalOpen(false);
+    const resetDept = (departments && departments[0]?.code) || 'CSE';
     setFormData({
       id: '',
       name: '',
       email: '',
       password: '',
       role: effectiveRole,
-      dept: 'CSE',
-      batch: 'Batch 2024',
-      cgpa: '3.75',
+      dept: resetDept,
+      batch: getBatchOptionsForDept(resetDept)[0]?.name || '',
       designation: 'Assistant Professor',
       courseLoad: 3,
       profile_picture: '',
@@ -736,7 +763,6 @@ export default function UserManagement() {
       email: editingStudent.email,
       dept: editingStudent.dept,
       batch: editingStudent.batch,
-      cgpa: editingStudent.cgpa,
       profile_picture: editingStudent.profile_picture || '',
       status: editingStudent.status
     };
@@ -821,19 +847,58 @@ export default function UserManagement() {
     showToast(`Updated faculty profile and credentials for ${editingFaculty.name}!`);
   };
 
-  // 4. Bulk CSV Import Commit
-  const handleCommitBulkImport = () => {
-    const importedSample = [
-      { id: `STU-2026-${Math.floor(100 + Math.random() * 900)}`, name: 'Rakibul Hasan', email: 'rakibul@student.edu', dept: 'CSE', batch: 'Batch 2026', cgpa: '3.80', status: 'Active' },
-      { id: `STU-2026-${Math.floor(100 + Math.random() * 900)}`, name: 'Sabrina Zaman', email: 'sabrina@student.edu', dept: 'CSE', batch: 'Batch 2026', cgpa: '3.92', status: 'Active' },
-      { id: `STU-2026-${Math.floor(100 + Math.random() * 900)}`, name: 'Farhan Kabir', email: 'farhan@student.edu', dept: 'CSE', batch: 'Batch 2026', cgpa: '3.65', status: 'Active' },
-      { id: `STU-2026-${Math.floor(100 + Math.random() * 900)}`, name: 'Ishrat Jahan', email: 'ishrat@student.edu', dept: 'EEE', batch: 'Batch 2026', cgpa: '3.70', status: 'Active' },
-      { id: `STU-2026-${Math.floor(100 + Math.random() * 900)}`, name: 'Mahmudur Rahman', email: 'mahmud@student.edu', dept: 'BBA', batch: 'Batch 2026', cgpa: '3.85', status: 'Active' }
-    ];
-    bulkImportStudents(importedSample);
-    setIsBulkModalOpen(false);
-    setBulkFileUploaded(false);
-    showToast(`Imported ${importedSample.length} student records from CSV spreadsheet!`);
+  // 4. Bulk Excel/CSV File Processing & DB Commit
+  const handleResetBulkModal = (targetRole) => {
+    if (targetRole) setBulkRole(targetRole);
+    setBulkParsedResult(null);
+    setBulkParseError('');
+    setIsBulkDragActive(false);
+    if (bulkFileInputRef.current) bulkFileInputRef.current.value = '';
+  };
+
+  const handleBulkFileSelected = async (file, roleOverride) => {
+    if (!file) return;
+    const roleToUse = roleOverride || bulkRole;
+    setBulkParseError('');
+    try {
+      const existingAll = [...(students || []), ...(faculty || [])];
+      const result = await parseBulkUserFile(file, roleToUse, {
+        existingUsers: existingAll,
+        validateEmailFormat,
+        departments,
+        batches
+      });
+      setBulkParsedResult(result);
+    } catch (err) {
+      setBulkParsedResult(null);
+      setBulkParseError(err?.message || 'Failed to read spreadsheet file. Please use the sample .xlsx template.');
+    }
+  };
+
+  const handleCommitBulkImport = async () => {
+    if (!bulkParsedResult?.validRows?.length || isBulkImporting) return;
+    setIsBulkImporting(true);
+    try {
+      const apiRole = bulkRole === 'Teacher' ? 'TEACHER' : 'STUDENT';
+      const res = await bulkImportUsers(apiRole, bulkParsedResult.validRows);
+      if (!res?.ok) {
+        const firstErr = Array.isArray(res?.errors) && res.errors[0]?.error ? res.errors[0].error : res?.error;
+        setBulkParseError(firstErr || 'Failed to import users into database.');
+        showToast(`❌ Import Failed: ${firstErr || 'Server rejected bulk import.'}`);
+        return;
+      }
+      const createdCount = res.created_count || 0;
+      const skippedCount = (res.skipped_count || 0) + (bulkParsedResult.invalidRows?.length || 0);
+      setIsBulkModalOpen(false);
+      handleResetBulkModal();
+      showToast(
+        skippedCount > 0
+          ? `✅ Created ${createdCount} ${bulkRole === 'Teacher' ? 'Faculty' : 'Student'} account(s) in DB (${skippedCount} skipped)`
+          : `✅ Created ${createdCount} ${bulkRole === 'Teacher' ? 'Faculty' : 'Student'} account(s) directly in DB!`
+      );
+    } finally {
+      setIsBulkImporting(false);
+    }
   };
 
   // 5. Toggle RBAC Permission Checkbox
@@ -905,7 +970,11 @@ export default function UserManagement() {
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button 
             className="btn btn-secondary"
-            onClick={() => setIsBulkModalOpen(true)}
+            onClick={() => {
+              const initialBulkRole = activeTab === 'faculty' ? 'Teacher' : 'Student';
+              handleResetBulkModal(initialBulkRole);
+              setIsBulkModalOpen(true);
+            }}
             style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px' }}
           >
             <Upload size={16} />
@@ -1210,7 +1279,9 @@ export default function UserManagement() {
                           Sec {String(s.section || 'A').replace(/^(sec|section)\s*/i, '').trim()}
                         </span>
                       </td>
-                      <td style={{ padding: '14px 12px', fontWeight: 700, color: 'var(--accent-primary)' }}>{s.cgpa}</td>
+                      <td style={{ padding: '14px 12px', fontWeight: 700, color: parseFloat(s.cgpa) > 0 ? 'var(--accent-primary)' : 'var(--text-muted)' }}>
+                        {Number.isFinite(parseFloat(s.cgpa)) ? parseFloat(s.cgpa).toFixed(2) : '0.00'}
+                      </td>
                       <td style={{ padding: '14px 12px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span style={{ letterSpacing: '2px', color: 'var(--text-muted)', fontSize: '0.82rem', fontFamily: 'monospace' }}>••••••••</span>
@@ -1832,35 +1903,42 @@ export default function UserManagement() {
                     onChange={(e) => setEditingStudent({ ...editingStudent, dept: e.target.value })}
                     style={{ width: '100%' }}
                   >
-                    <option>CSE</option>
-                    <option>EEE</option>
-                    <option>BBA</option>
-                    <option>CE</option>
+                    {(availableStudentDepts.length > 0 ? availableStudentDepts : ['CSE', 'EEE', 'BBA', 'CE']).map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text-secondary)' }}>Batch</label>
-                  <input 
+                  <select 
                     required 
-                    type="text" 
                     className="input-field" 
-                    value={editingStudent.batch}
+                    value={editingStudent.batch || ''}
                     onChange={(e) => setEditingStudent({ ...editingStudent, batch: e.target.value })}
                     style={{ width: '100%' }} 
-                  />
+                  >
+                    {editingStudent.batch && !activeBatchOptions.some(b => b.name === editingStudent.batch) && (
+                      <option value={editingStudent.batch}>{editingStudent.batch} (Current)</option>
+                    )}
+                    {getBatchOptionsForDept(editingStudent.dept).map(b => (
+                      <option key={b.id || b.name} value={b.name}>
+                        {b.name} ({b.dept || b.department || 'CSE'} • {b.semester || 'Active'})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text-secondary)' }}>CGPA</label>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text-secondary)' }}>CGPA (Auto from Semester Avg)</label>
                   <input 
-                    required 
+                    readOnly 
+                    disabled
                     type="text" 
                     className="input-field" 
-                    value={editingStudent.cgpa}
-                    onChange={(e) => setEditingStudent({ ...editingStudent, cgpa: e.target.value })}
-                    style={{ width: '100%' }} 
+                    value={Number.isFinite(parseFloat(editingStudent.cgpa)) ? parseFloat(editingStudent.cgpa).toFixed(2) : '0.00'}
+                    style={{ width: '100%', opacity: 0.7, cursor: 'not-allowed' }} 
                   />
                 </div>
                 <div>
@@ -2092,10 +2170,9 @@ export default function UserManagement() {
                     onChange={(e) => setEditingFaculty({ ...editingFaculty, dept: e.target.value })}
                     style={{ width: '100%' }}
                   >
-                    <option>CSE</option>
-                    <option>EEE</option>
-                    <option>BBA</option>
-                    <option>CE</option>
+                    {(availableFacultyDepts.length > 0 ? availableFacultyDepts : ['CSE', 'EEE', 'BBA', 'CE']).map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -2111,7 +2188,7 @@ export default function UserManagement() {
         </div>
       )}
 
-      {/* ==================== BULK CSV IMPORT MODAL ==================== */}
+      {/* ==================== BULK EXCEL / CSV IMPORT MODAL ==================== */}
       {isBulkModalOpen && (
         <div 
           style={{
@@ -2125,13 +2202,15 @@ export default function UserManagement() {
             zIndex: 10000,
             padding: '20px'
           }}
-          onClick={() => { setIsBulkModalOpen(false); setBulkFileUploaded(false); }}
+          onClick={() => { setIsBulkModalOpen(false); handleResetBulkModal(); }}
         >
           <div 
             className="glass-panel"
             style={{
               width: '100%',
-              maxWidth: '650px',
+              maxWidth: '780px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
               padding: '28px',
               borderRadius: '16px',
               background: 'var(--bg-primary)',
@@ -2140,30 +2219,135 @@ export default function UserManagement() {
             onClick={e => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <FileSpreadsheet color="var(--accent-success)" /> Bulk Student Account Upload
-              </h3>
-              <button onClick={() => { setIsBulkModalOpen(false); setBulkFileUploaded(false); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FileSpreadsheet color="var(--accent-success)" />
+                  {bulkRole === 'Teacher' ? 'Bulk Faculty / Teacher Account Upload' : 'Bulk Student Account Upload'}
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  Upload a real Excel (.xlsx / .xls) or CSV file to create multiple verified accounts directly in the database.
+                </p>
+              </div>
+              <button onClick={() => { setIsBulkModalOpen(false); handleResetBulkModal(); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
 
-            {!bulkFileUploaded ? (
+            {/* Role Selector + Sample Excel Template Download Bar */}
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '12px 14px',
+              borderRadius: '12px',
+              background: 'var(--bg-secondary)',
+              border: '1px solid var(--border-color)',
+              marginBottom: '16px'
+            }}>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className={`btn ${bulkRole === 'Student' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ padding: '7px 14px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  onClick={() => handleResetBulkModal('Student')}
+                >
+                  <GraduationCap size={15} /> Students Excel
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${bulkRole === 'Teacher' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ padding: '7px 14px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  onClick={() => handleResetBulkModal('Teacher')}
+                >
+                  <Briefcase size={15} /> Teachers / Faculty Excel
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '7px 14px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '6px', borderColor: 'rgba(16, 185, 129, 0.35)', color: 'var(--accent-success)' }}
+                onClick={() => downloadBulkUserTemplate(bulkRole, { departments, batches, emailFormats })}
+              >
+                <Download size={15} />
+                Download {bulkRole === 'Teacher' ? 'Teacher' : 'Student'} Sample (.xlsx)
+              </button>
+            </div>
+
+            {/* Required Columns Info Strip */}
+            <div style={{
+              fontSize: '0.78rem',
+              color: 'var(--text-secondary)',
+              marginBottom: '14px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: 'rgba(14, 165, 233, 0.08)',
+              border: '1px solid rgba(56, 189, 248, 0.2)'
+            }}>
+              <strong style={{ color: 'var(--accent-secondary)' }}>Expected Columns ({bulkRole}): </strong>
+              {bulkRole === 'Teacher'
+                ? 'Full Name, Faculty ID, Institutional Email, Initial Password, Department, Designation, Phone Number'
+                : 'Full Name, Student ID, Institutional Email, Initial Password, Department, Batch, Section, Phone Number'}
+            </div>
+
+            {bulkParseError && (
+              <div style={{
+                padding: '10px 14px',
+                borderRadius: '8px',
+                background: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#F87171',
+                fontSize: '0.84rem',
+                marginBottom: '14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}>
+                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                <span>{bulkParseError}</span>
+              </div>
+            )}
+
+            <input
+              ref={bulkFileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleBulkFileSelected(file);
+              }}
+            />
+
+            {!bulkParsedResult ? (
               <div 
                 style={{
-                  border: '2px dashed var(--border-color-light)',
+                  border: `2px dashed ${isBulkDragActive ? 'var(--accent-primary)' : 'var(--border-color-light)'}`,
                   borderRadius: '12px',
-                  padding: '36px',
+                  padding: '36px 20px',
                   textAlign: 'center',
-                  background: 'var(--bg-secondary)',
-                  cursor: 'pointer'
+                  background: isBulkDragActive ? 'rgba(14, 165, 233, 0.1)' : 'var(--bg-secondary)',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
                 }}
-                onClick={() => setBulkFileUploaded(true)}
+                onClick={() => bulkFileInputRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setIsBulkDragActive(true); }}
+                onDragLeave={() => setIsBulkDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsBulkDragActive(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleBulkFileSelected(file);
+                }}
               >
-                <Upload size={32} color="var(--accent-primary)" style={{ margin: '0 auto 12px' }} />
-                <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Click or drop CSV/Excel file to simulate file upload</div>
+                <Upload size={34} color="var(--accent-primary)" style={{ margin: '0 auto 12px' }} />
+                <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>
+                  Click or drop your {bulkRole === 'Teacher' ? 'Teacher' : 'Student'} Excel / CSV file here
+                </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Supports .csv, .xlsx, .xls
+                  Supports .xlsx, .xls, .csv • Validates IDs, batches & institutional email format before import
                 </div>
               </div>
             ) : (
@@ -2171,39 +2355,68 @@ export default function UserManagement() {
                 <div 
                   style={{
                     padding: '12px 16px',
-                    borderRadius: '8px',
-                    background: 'rgba(16, 185, 129, 0.1)',
-                    border: '1px solid rgba(16, 185, 129, 0.3)',
-                    color: 'var(--accent-success)',
+                    borderRadius: '10px',
+                    background: bulkParsedResult.validRows.length > 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                    border: `1px solid ${bulkParsedResult.validRows.length > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
                     display: 'flex',
+                    flexWrap: 'wrap',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    marginBottom: '16px'
+                    gap: '10px',
+                    marginBottom: '14px'
                   }}
                 >
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                    File Loaded: CSE_Batch_2026_Enrolled_Students.xlsx (5 new student records ready)
-                  </span>
-                  <CheckCircle2 size={18} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <CheckCircle2 size={18} color={bulkParsedResult.validRows.length > 0 ? 'var(--accent-success)' : '#F87171'} />
+                    <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>
+                      {bulkParsedResult.fileName} — {bulkParsedResult.validRows.length} Valid / {bulkParsedResult.invalidRows.length} Invalid ({bulkParsedResult.totalRows} Total)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                    onClick={() => bulkFileInputRef.current?.click()}
+                  >
+                    Choose Another File
+                  </button>
                 </div>
 
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                  Clicking import will add these students directly to your live Student Directory:
-                </div>
-                <div style={{ overflowX: 'auto', background: 'var(--bg-secondary)', borderRadius: '8px', padding: '8px' }}>
-                  <table style={{ width: '100%', fontSize: '0.8rem', textAlign: 'left' }}>
+                <div style={{ overflowX: 'auto', maxHeight: '280px', overflowY: 'auto', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-color)', padding: '8px' }}>
+                  <table style={{ width: '100%', fontSize: '0.8rem', textAlign: 'left', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)' }}>
-                        <th style={{ padding: '6px' }}>Name</th>
-                        <th style={{ padding: '6px' }}>Email</th>
-                        <th style={{ padding: '6px' }}>Dept</th>
-                        <th style={{ padding: '6px' }}>CGPA</th>
+                        <th style={{ padding: '8px' }}>Row</th>
+                        <th style={{ padding: '8px' }}>Name</th>
+                        <th style={{ padding: '8px' }}>ID</th>
+                        <th style={{ padding: '8px' }}>Email</th>
+                        <th style={{ padding: '8px' }}>Dept</th>
+                        <th style={{ padding: '8px' }}>{bulkRole === 'Teacher' ? 'Designation' : 'Batch & Sec'}</th>
+                        <th style={{ padding: '8px' }}>Validation</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr><td style={{ padding: '6px' }}>Rakibul Hasan</td><td style={{ padding: '6px' }}>rakibul@student.edu</td><td style={{ padding: '6px' }}>CSE</td><td style={{ padding: '6px' }}>3.80</td></tr>
-                      <tr><td style={{ padding: '6px' }}>Sabrina Zaman</td><td style={{ padding: '6px' }}>sabrina@student.edu</td><td style={{ padding: '6px' }}>CSE</td><td style={{ padding: '6px' }}>3.92</td></tr>
-                      <tr><td style={{ padding: '6px' }}>Farhan Kabir</td><td style={{ padding: '6px' }}>farhan@student.edu</td><td style={{ padding: '6px' }}>CSE</td><td style={{ padding: '6px' }}>3.65</td></tr>
+                      {bulkParsedResult.parsedRows.map((row) => (
+                        <tr key={row.rowNum} style={{ borderBottom: '1px solid var(--border-color)', opacity: row.isValid ? 1 : 0.78 }}>
+                          <td style={{ padding: '7px 8px', color: 'var(--text-muted)' }}>#{row.rowNum}</td>
+                          <td style={{ padding: '7px 8px', fontWeight: 600 }}>{row.name || '—'}</td>
+                          <td style={{ padding: '7px 8px', fontFamily: 'monospace' }}>{row.id || '—'}</td>
+                          <td style={{ padding: '7px 8px' }}>{row.email || '—'}</td>
+                          <td style={{ padding: '7px 8px' }}>{row.dept}</td>
+                          <td style={{ padding: '7px 8px' }}>
+                            {bulkRole === 'Teacher' ? row.designation : `${row.batch || '—'} (${row.section})`}
+                          </td>
+                          <td style={{ padding: '7px 8px' }}>
+                            {row.isValid ? (
+                              <span className="badge badge-success">Ready</span>
+                            ) : (
+                              <span className="badge badge-danger" title={row.errors.join(', ')}>
+                                {row.errors[0]}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -2211,14 +2424,18 @@ export default function UserManagement() {
             )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
-              <button type="button" className="btn btn-secondary" onClick={() => { setIsBulkModalOpen(false); setBulkFileUploaded(false); }}>Cancel</button>
+              <button type="button" className="btn btn-secondary" onClick={() => { setIsBulkModalOpen(false); handleResetBulkModal(); }} disabled={isBulkImporting}>
+                Cancel
+              </button>
               <button 
                 type="button" 
                 className="btn btn-primary"
-                disabled={!bulkFileUploaded}
+                disabled={!bulkParsedResult?.validRows?.length || isBulkImporting}
                 onClick={handleCommitBulkImport}
               >
-                Import & Create Student Accounts
+                {isBulkImporting
+                  ? 'Creating Accounts in DB...'
+                  : `Import ${bulkParsedResult?.validRows?.length || 0} Valid ${bulkRole === 'Teacher' ? 'Teacher' : 'Student'} Account(s)`}
               </button>
             </div>
           </div>
@@ -2609,37 +2826,43 @@ export default function UserManagement() {
                         <select 
                           className="input-field" 
                           value={formData.dept}
-                          onChange={(e) => setFormData({ ...formData, dept: e.target.value })}
+                          onChange={(e) => {
+                            const nextDept = e.target.value;
+                            const nextBatches = getBatchOptionsForDept(nextDept);
+                            const keepCurrent = nextBatches.some(b => b.name === formData.batch);
+                            setFormData({
+                              ...formData,
+                              dept: nextDept,
+                              batch: keepCurrent ? formData.batch : (nextBatches[0]?.name || '')
+                            });
+                          }}
                           style={{ width: '100%' }}
                         >
-                          <option>CSE</option>
-                          <option>EEE</option>
-                          <option>BBA</option>
-                          <option>CE</option>
+                          {Array.from(new Set([...(departments || []).map(d => d.code || d.name), 'CSE', 'EEE', 'BBA', 'CE'].filter(Boolean))).map(d => (
+                            <option key={d} value={d}>{d}</option>
+                          ))}
                         </select>
                       </div>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.82rem', marginBottom: '4px', color: 'var(--text-secondary)' }}>Batch</label>
-                        <input 
-                          type="text" 
+                        <select 
+                          required
                           className="input-field" 
-                          placeholder="e.g. Batch 2024"
                           value={formData.batch}
                           onChange={(e) => setFormData({ ...formData, batch: e.target.value })}
                           style={{ width: '100%' }} 
-                        />
+                        >
+                          {getBatchOptionsForDept(formData.dept).length === 0 ? (
+                            <option value="">No active batch found (Create in Academics)</option>
+                          ) : (
+                            getBatchOptionsForDept(formData.dept).map(b => (
+                              <option key={b.id || b.name} value={b.name}>
+                                {b.name} ({b.dept || b.department || 'CSE'} • {b.semester || 'Active'})
+                              </option>
+                            ))
+                          )}
+                        </select>
                       </div>
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.82rem', marginBottom: '4px', color: 'var(--text-secondary)' }}>Initial CGPA</label>
-                      <input 
-                        type="text" 
-                        className="input-field" 
-                        placeholder="e.g. 3.75"
-                        value={formData.cgpa}
-                        onChange={(e) => setFormData({ ...formData, cgpa: e.target.value })}
-                        style={{ width: '100%' }} 
-                      />
                     </div>
                   </>
                 ) : (
@@ -2653,10 +2876,9 @@ export default function UserManagement() {
                           onChange={(e) => setFormData({ ...formData, dept: e.target.value })}
                           style={{ width: '100%' }}
                         >
-                          <option>CSE</option>
-                          <option>EEE</option>
-                          <option>BBA</option>
-                          <option>CE</option>
+                          {Array.from(new Set([...(departments || []).map(d => d.code || d.name), 'CSE', 'EEE', 'BBA', 'CE'].filter(Boolean))).map(d => (
+                            <option key={d} value={d}>{d}</option>
+                          ))}
                         </select>
                       </div>
                       <div>

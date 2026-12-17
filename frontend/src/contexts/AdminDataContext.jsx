@@ -4,7 +4,7 @@
 // Bengali Note:
 // =========================================================================================
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../config';
 
 const AdminDataContext = createContext();
@@ -144,13 +144,27 @@ export function AdminDataProvider({ children }) {
       return 75.0;
     }
   });
+  const refreshSeqRef = useRef(0);
+
+  const extractApiError = (payload, fallback = 'Request failed') => {
+    if (!payload || typeof payload !== 'object') return fallback;
+    if (typeof payload.detail === 'string') return payload.detail;
+    if (typeof payload.error === 'string') return payload.error;
+    for (const [field, val] of Object.entries(payload)) {
+      if (Array.isArray(val) && val.length > 0) return `${field}: ${val[0]}`;
+      if (typeof val === 'string') return `${field}: ${val}`;
+    }
+    return fallback;
+  };
 
   // Live Sync with Django SQLite Database — Realtime Single Source of Truth
   const refreshFromDB = async () => {
+    const seq = ++refreshSeqRef.current;
     try {
-      const res = await fetch(`${API_BASE}/api/auth/dashboard-stats/`);
+      const res = await fetch(`${API_BASE}/api/auth/dashboard-stats/`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
+        if (seq !== refreshSeqRef.current) return;
         setStats(data);
         setIsDbConnected(true);
 
@@ -337,42 +351,117 @@ export function AdminDataProvider({ children }) {
   };
 
   // ==================== 1. ACADEMICS CRUD ====================
-  // Add Department
+  // Add Department (Real-time DB persisted — invalidates stale refresh & returns exact DB result)
   const addDepartment = async (dept) => {
-    const newDept = { id: Date.now(), ...dept };
-    setDepartments(prev => [...prev, newDept]);
-    addAuditLog('Department Added', 'Academic', `${dept.code} - ${dept.name}`);
+    const payload = {
+      code: (dept.code || '').trim().toUpperCase(),
+      name: (dept.name || '').trim(),
+      hod: (dept.hod || '').trim(),
+      faculty_count: parseInt(dept.facultyCount ?? dept.faculty_count) || 0,
+      student_count: parseInt(dept.studentCount ?? dept.student_count) || 0,
+      established: String(dept.established || '2026').slice(0, 10)
+    };
+    refreshSeqRef.current++;
 
     try {
-      await fetch(`${API_BASE}/api/auth/departments/`, {
+      const res = await fetch(`${API_BASE}/api/auth/departments/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(dept)
+        body: JSON.stringify(payload)
       });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: extractApiError(body, `Failed to create department (${res.status})`) };
+      }
+
+      const savedDept = {
+        id: body.id,
+        code: body.code,
+        name: body.name,
+        hod: body.hod,
+        facultyCount: body.faculty_count ?? 0,
+        studentCount: body.student_count ?? 0,
+        established: body.established || '2026'
+      };
+      setDepartments(prev => {
+        const list = Array.isArray(prev) ? prev : [];
+        const exists = list.some(d => d.id === savedDept.id || (d.code || '').toUpperCase() === savedDept.code);
+        return exists
+          ? list.map(d => (d.id === savedDept.id || (d.code || '').toUpperCase() === savedDept.code) ? savedDept : d)
+          : [...list, savedDept];
+      });
+      addAuditLog('Department Added', 'Academic', `${savedDept.code} - ${savedDept.name}`);
       await refreshFromDB();
+      return { ok: true, data: savedDept };
     } catch (e) {
       console.warn('Error saving department to DB:', e);
+      return { ok: false, error: 'Database server unreachable. Please check backend connection.' };
     }
   };
 
-  // Edit Department
-  const editDepartment = (id, updatedFields) => {
-    setDepartments(prev => prev.map(d => d.id === id ? { ...d, ...updatedFields } : d));
-    addAuditLog('Department Updated', 'Academic', `Dept ID: ${id}`);
-  };
-
-  // Delete Department
-  const deleteDepartment = async (id) => {
-    setDepartments(prev => prev.filter(d => d.id !== id));
-    addAuditLog('Department Deleted', 'Academic', `Dept ID: ${id}`);
+  // Edit Department (Real-time DB PATCH)
+  const editDepartment = async (id, updatedFields) => {
+    const payload = {};
+    if (updatedFields.code !== undefined) payload.code = String(updatedFields.code).trim().toUpperCase();
+    if (updatedFields.name !== undefined) payload.name = String(updatedFields.name).trim();
+    if (updatedFields.hod !== undefined) payload.hod = String(updatedFields.hod).trim();
+    if (updatedFields.facultyCount !== undefined || updatedFields.faculty_count !== undefined) {
+      payload.faculty_count = parseInt(updatedFields.facultyCount ?? updatedFields.faculty_count) || 0;
+    }
+    if (updatedFields.studentCount !== undefined || updatedFields.student_count !== undefined) {
+      payload.student_count = parseInt(updatedFields.studentCount ?? updatedFields.student_count) || 0;
+    }
+    refreshSeqRef.current++;
 
     try {
-      await fetch(`${API_BASE}/api/auth/departments/${id}/`, {
+      const res = await fetch(`${API_BASE}/api/auth/departments/${id}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: extractApiError(body, `Failed to update department (${res.status})`) };
+      }
+
+      const savedDept = {
+        id: body.id,
+        code: body.code,
+        name: body.name,
+        hod: body.hod,
+        facultyCount: body.faculty_count ?? 0,
+        studentCount: body.student_count ?? 0,
+        established: body.established
+      };
+      setDepartments(prev => (prev || []).map(d => d.id === id ? { ...d, ...savedDept } : d));
+      addAuditLog('Department Updated', 'Academic', `${savedDept.code} - ${savedDept.name}`);
+      await refreshFromDB();
+      return { ok: true, data: savedDept };
+    } catch (e) {
+      console.warn('Error updating department in DB:', e);
+      return { ok: false, error: 'Database server unreachable while updating department.' };
+    }
+  };
+
+  // Delete Department (Real-time DB DELETE)
+  const deleteDepartment = async (id) => {
+    refreshSeqRef.current++;
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/departments/${id}/`, {
         method: 'DELETE'
       });
+      if (!res.ok && res.status !== 404) {
+        const body = await res.json().catch(() => ({}));
+        return { ok: false, error: extractApiError(body, `Failed to delete department (${res.status})`) };
+      }
+
+      setDepartments(prev => (prev || []).filter(d => d.id !== id));
+      addAuditLog('Department Deleted', 'Academic', `Dept ID: ${id}`);
       await refreshFromDB();
+      return { ok: true };
     } catch (e) {
       console.warn('Error deleting department from DB:', e);
+      return { ok: false, error: 'Database server unreachable while deleting department.' };
     }
   };
 
@@ -440,29 +529,46 @@ export function AdminDataProvider({ children }) {
     }
   };
 
-  // Add Batch
+  // Add Batch (Real-time DB persisted — student count always comes from real DB students)
   const addBatch = async (batch) => {
     const rawSections = parseBatchSections(batch.sections);
-    const newBatch = { ...batch, sections: rawSections, id: Date.now() };
-    setBatches(prev => [...prev, newBatch]);
-    addAuditLog('Academic Batch Created', 'Academic', `${batch.name} (${batch.dept}) - Sections: ${rawSections.join(', ')}`);
+    const payload = {
+      name: (batch.name || '').trim(),
+      department: (batch.dept || batch.department || 'CSE').trim(),
+      semester: batch.semester || '1st Semester',
+      sections: rawSections.join(', '),
+      student_count: 0,
+      status: batch.status || 'Active'
+    };
+    refreshSeqRef.current++;
 
     try {
-      await fetch(`${API_BASE}/api/auth/batches/`, {
+      const res = await fetch(`${API_BASE}/api/auth/batches/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: batch.name,
-          department: batch.dept || batch.department || 'CSE',
-          semester: batch.semester || '1st Semester',
-          sections: rawSections.join(', '),
-          student_count: batch.studentCount || 0,
-          status: batch.status || 'Active'
-        })
+        body: JSON.stringify(payload)
       });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: extractApiError(body, `Failed to create batch (${res.status})`) };
+      }
+
+      const savedBatch = {
+        id: body.id,
+        name: body.name,
+        dept: body.department || payload.department,
+        semester: body.semester || payload.semester,
+        sections: parseBatchSections(body.sections || rawSections),
+        studentCount: body.student_count ?? 0,
+        status: body.status || 'Active'
+      };
+      setBatches(prev => [savedBatch, ...(prev || [])]);
+      addAuditLog('Academic Batch Created', 'Academic', `${savedBatch.name} (${savedBatch.dept}) - Sections: ${rawSections.join(', ')}`);
       await refreshFromDB();
+      return { ok: true, data: savedBatch };
     } catch (e) {
       console.warn('Error saving batch to DB:', e);
+      return { ok: false, error: 'Database server unreachable while creating batch.' };
     }
   };
 
@@ -662,7 +768,7 @@ export function AdminDataProvider({ children }) {
           id: newStudent.id,
           institutional_id: newStudent.id,
           password: newStudent.password,
-          cgpa: newStudent.cgpa || '3.75',
+          cgpa: '0.00',
           profile_picture: newStudent.profile_picture || ''
         })
       });
@@ -866,11 +972,51 @@ export function AdminDataProvider({ children }) {
     }));
   };
 
-  // Bulk Import Students
-  const bulkImportStudents = (studentsList) => {
-    setStudents(prev => [...studentsList, ...prev]);
-    addAuditLog(`Bulk CSV Imported (${studentsList.length} Students)`, 'User Management', 'Batch Upload');
+  // Bulk Import Students or Teachers directly to Django DB
+  const bulkImportUsers = async (role, usersList) => {
+    const targetRole = String(role || 'STUDENT').toUpperCase() === 'TEACHER' ? 'TEACHER' : 'STUDENT';
+    refreshSeqRef.current++;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/bulk-create-users/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: targetRole,
+          users: (usersList || []).map(u => ({
+            name: u.name,
+            email: u.email,
+            id: u.id || u.institutional_id,
+            institutional_id: u.institutional_id || u.id,
+            password: u.password,
+            dept: u.dept || u.department || 'CSE',
+            batch: u.batch || '',
+            section: u.section || 'A',
+            designation: u.designation || 'Assistant Professor',
+            phone_number: u.phone_number || ''
+          }))
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && !(data.created_count > 0)) {
+        return { ok: false, error: extractApiError(data, `Bulk import failed (${res.status})`), ...data };
+      }
+
+      addAuditLog(
+        `Bulk Excel Import (${data.created_count || 0} ${targetRole === 'TEACHER' ? 'Faculty' : 'Students'})`,
+        'User Management',
+        'Excel/CSV Upload'
+      );
+      await refreshFromDB();
+      return { ok: true, ...data };
+    } catch (e) {
+      console.warn('Error during bulk user import:', e);
+      return { ok: false, error: 'Database server unreachable during bulk import.' };
+    }
   };
+
+  // Legacy wrapper for student bulk import
+  const bulkImportStudents = (studentsList) => bulkImportUsers('STUDENT', studentsList);
 
   // Add Faculty (Saved directly into Django SQLite Database)
   const addFaculty = async (fac) => {
@@ -1373,6 +1519,41 @@ export function AdminDataProvider({ children }) {
     }
   };
 
+  // Bulk Import Routine Slots directly to Django DB
+  const bulkImportRoutines = async (routinesList) => {
+    refreshSeqRef.current++;
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/bulk-create-routines/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          routines: (routinesList || []).map(r => ({
+            day: r.day,
+            time: r.time,
+            course: r.course,
+            teacher: r.teacher,
+            room: r.room,
+            batch: r.batch
+          }))
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && !(data.created_count > 0)) {
+        return { ok: false, error: extractApiError(data, `Bulk routine import failed (${res.status})`), ...data };
+      }
+      addAuditLog(
+        `Bulk Excel Routine Import (${data.created_count || 0} Slots)`,
+        'Routine',
+        'Excel/CSV Upload'
+      );
+      await refreshFromDB();
+      return { ok: true, ...data };
+    } catch (e) {
+      console.warn('Error during bulk routine import:', e);
+      return { ok: false, error: 'Database server unreachable during bulk routine import.' };
+    }
+  };
+
   // ==================== 5. NOTICES ====================
   const addNotice = async (notice) => {
     const formattedDate = notice.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -1643,6 +1824,7 @@ export function AdminDataProvider({ children }) {
       deleteStudent,
       toggleStudentStatus,
       bulkImportStudents,
+      bulkImportUsers,
       addFaculty,
       editFaculty,
       deleteFaculty,
@@ -1663,6 +1845,7 @@ export function AdminDataProvider({ children }) {
       addRoutineSlot,
       editRoutineSlot,
       deleteRoutineSlot,
+      bulkImportRoutines,
 
       // Dedicated Real Database Attendance Operations
       fetchAttendances,

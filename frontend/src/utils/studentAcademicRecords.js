@@ -196,7 +196,8 @@ export function getStudentDetailedRecord(student, liveAttendances = []) {
   const studentName = String(student.name || '').toLowerCase().trim();
 
   const hashSeed = getHash(idStr + (student.name || 'Student'));
-  const baseCgpa = parseFloat(student.cgpa) || 3.75;
+  const parsedCgpa = parseFloat(student.cgpa);
+  const baseCgpa = Number.isFinite(parsedCgpa) ? parsedCgpa : 0;
   const deptKey = (student.dept || student.department || 'CSE').toUpperCase();
   const departmentCatalog = DEPARTMENT_COURSES[deptKey] || DEPARTMENT_COURSES['CSE'];
   const batchStr = student.batch || 'Batch 2021';

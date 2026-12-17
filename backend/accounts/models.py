@@ -66,14 +66,90 @@ class CustomUser(AbstractUser):
 
     def get_dynamic_cgpa(self):
         """
-        Dynamically calculates the average CGPA across all published semester results for this student.
-        If no published semester results exist, returns self.cgpa or 3.75.
+        Dynamically calculates the average CGPA across this student's real per-semester
+        published results up to their current semester.
+        Returns 0.0 when no semester results exist (never falls back to demo CGPA).
         """
-        results = self.semester_results.filter(is_published=True)
-        if results.exists():
-            avg_gpa = results.aggregate(models.Avg('gpa'))['gpa__avg']
-            return round(avg_gpa, 2)
-        return float(self.cgpa) if self.cgpa else 3.75
+        import re
+        from django.apps import apps
+
+        def _parse_sem_num(val):
+            m = re.search(r'(\d+)', str(val or ''))
+            return int(m.group(1)) if m else None
+
+        # Determine student's current semester upper bound (from user.semester or active Batch)
+        current_sem_num = _parse_sem_num(self.semester)
+        if current_sem_num is None and self.batch:
+            BatchModel = apps.get_model('accounts', 'Batch')
+            DeptModel = apps.get_model('accounts', 'Department')
+            b_clean = str(self.batch).strip().lower()
+            b_tok = re.sub(r'^batch\s+', '', b_clean).split('-')[0].strip()
+            s_dept_low = (self.department or '').strip().lower()
+            dept_aliases = {s_dept_low} if s_dept_low else set()
+            if s_dept_low:
+                d_obj = DeptModel.objects.filter(
+                    models.Q(code__iexact=s_dept_low) | models.Q(name__iexact=s_dept_low)
+                ).first()
+                if d_obj:
+                    dept_aliases.update(a.strip().lower() for a in [d_obj.code, d_obj.name] if a)
+            for b in BatchModel.objects.exclude(status__in=['Graduate', 'Graduated']).order_by('-id'):
+                bd_low = (b.department or '').strip().lower()
+                if dept_aliases and bd_low not in dept_aliases:
+                    continue
+                bn_low = (b.name or '').strip().lower()
+                bn_tok = re.sub(r'^batch\s+', '', bn_low).split('-')[0].strip()
+                if bn_low == b_clean or (b_tok and bn_tok and bn_tok == b_tok):
+                    current_sem_num = _parse_sem_num(b.semester)
+                    break
+
+        def _within_current_sem(sem_label):
+            if current_sem_num is None:
+                return True
+            num = _parse_sem_num(sem_label)
+            return True if num is None else (num <= current_sem_num)
+
+        def _sem_key(sem_label):
+            num = _parse_sem_num(sem_label)
+            return f"sem_{num}" if num is not None else str(sem_label or '').strip().lower()
+
+        sem_gpa_map = {}
+
+        # 1. Archived per-semester official records (StudentSemesterRecord)
+        StudentSemesterRecord = apps.get_model('accounts', 'StudentSemesterRecord')
+        rec_q = models.Q(student=self)
+        if self.institutional_id:
+            rec_q |= models.Q(student_uid__iexact=str(self.institutional_id))
+        if self.username:
+            rec_q |= models.Q(student_uid__iexact=str(self.username))
+        for rec in StudentSemesterRecord.objects.select_related('archive').filter(rec_q):
+            sem_label = rec.archive.semester if rec.archive else ''
+            if sem_label and _within_current_sem(sem_label):
+                sem_gpa_map[_sem_key(sem_label)] = float(rec.semester_gpa or 0.0)
+
+        # 2. Published SemesterResult records (official per-semester GPA)
+        for sr in self.semester_results.filter(is_published=True):
+            if sr.semester and _within_current_sem(sr.semester):
+                sem_gpa_map[_sem_key(sr.semester)] = float(sr.gpa or 0.0)
+
+        # 3. Published StudentExamResult records grouped per semester (when no summary exists for that semester)
+        StudentExamResult = apps.get_model('accounts', 'StudentExamResult')
+        ex_q = models.Q(student=self)
+        if self.institutional_id:
+            ex_q |= models.Q(student_uid__iexact=str(self.institutional_id))
+        if self.username:
+            ex_q |= models.Q(student_uid__iexact=str(self.username))
+        exam_sem_buckets = {}
+        for er in StudentExamResult.objects.filter(ex_q, is_published=True):
+            if er.semester and _within_current_sem(er.semester):
+                k = _sem_key(er.semester)
+                exam_sem_buckets.setdefault(k, []).append(float(er.gpa or 0.0))
+        for k, gpas in exam_sem_buckets.items():
+            if k not in sem_gpa_map and gpas:
+                sem_gpa_map[k] = round(sum(gpas) / len(gpas), 2)
+
+        if sem_gpa_map:
+            return round(sum(sem_gpa_map.values()) / len(sem_gpa_map), 2)
+        return 0.0
 
     def __str__(self):
         return f"{self.username} [{self.get_role_display()}] - {self.email}"

@@ -31,15 +31,19 @@ import {
   BookOpen,
   Download,
   FileText,
-  Printer
+  Printer,
+  Upload,
+  FileSpreadsheet,
+  AlertTriangle
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { downloadRoutineTemplate, parseBulkRoutineFile } from '../../utils/bulkRoutineExcel';
 
 export default function RoutineAttendance() {
   const { confirmDelete } = useDeleteConfirm();
   const { 
-    routineSlots, addRoutineSlot, editRoutineSlot, deleteRoutineSlot,
+    routineSlots, addRoutineSlot, editRoutineSlot, deleteRoutineSlot, bulkImportRoutines,
     courses, faculty, batches, departments, addAuditLog,
     attendances, fetchAttendances, deleteAttendanceRecord,
     students: registeredStudents
@@ -63,6 +67,12 @@ export default function RoutineAttendance() {
   const [toastMessage, setToastMessage] = useState('');
   const [isAddSlotModalOpen, setIsAddSlotModalOpen] = useState(false);
   const [editingSlotId, setEditingSlotId] = useState(null);
+  const [isBulkRoutineModalOpen, setIsBulkRoutineModalOpen] = useState(false);
+  const [bulkRoutineParsed, setBulkRoutineParsed] = useState(null);
+  const [bulkRoutineError, setBulkRoutineError] = useState('');
+  const [isBulkRoutineDragActive, setIsBulkRoutineDragActive] = useState(false);
+  const [isBulkRoutineImporting, setIsBulkRoutineImporting] = useState(false);
+  const bulkRoutineFileRef = React.useRef(null);
 
   // Available distinct departments dynamically collected
   const availableDepts = Array.from(new Set([
@@ -751,6 +761,55 @@ export default function RoutineAttendance() {
     }
   };
 
+  // Bulk Routine Excel / CSV handlers
+  const handleResetBulkRoutineModal = () => {
+    setBulkRoutineParsed(null);
+    setBulkRoutineError('');
+    setIsBulkRoutineDragActive(false);
+    if (bulkRoutineFileRef.current) bulkRoutineFileRef.current.value = '';
+  };
+
+  const handleBulkRoutineFileSelected = async (file) => {
+    if (!file) return;
+    setBulkRoutineError('');
+    try {
+      const result = await parseBulkRoutineFile(file, {
+        existingSlots: routineSlots,
+        courses
+      });
+      setBulkRoutineParsed(result);
+    } catch (err) {
+      setBulkRoutineParsed(null);
+      setBulkRoutineError(err?.message || 'Failed to read routine spreadsheet. Please use the sample .xlsx template.');
+    }
+  };
+
+  const handleCommitBulkRoutineImport = async () => {
+    if (!bulkRoutineParsed?.validRows?.length || isBulkRoutineImporting) return;
+    setIsBulkRoutineImporting(true);
+    try {
+      const res = await bulkImportRoutines(bulkRoutineParsed.validRows);
+      if (!res?.ok) {
+        const firstErr = Array.isArray(res?.errors) && res.errors[0]?.error ? res.errors[0].error : res?.error;
+        setBulkRoutineError(firstErr || 'Failed to import routine slots into database.');
+        showToast(firstErr || 'Failed to import routine slots into database.');
+        return;
+      }
+      const createdCount = res.created_count || 0;
+      const skippedCount = (res.skipped_count || 0) + (bulkRoutineParsed.invalidRows?.length || 0);
+      const conflictCount = res.conflict_count || 0;
+      setIsBulkRoutineModalOpen(false);
+      handleResetBulkRoutineModal();
+      showToast(
+        `Created ${createdCount} routine slot(s) in DB` +
+        (conflictCount > 0 ? ` (${conflictCount} flagged with clash)` : '') +
+        (skippedCount > 0 ? ` • ${skippedCount} skipped` : '')
+      );
+    } finally {
+      setIsBulkRoutineImporting(false);
+    }
+  };
+
   return (
     <div className="flex-col gap-6" style={{ display: 'flex', width: '100%' }}>
       
@@ -806,14 +865,27 @@ export default function RoutineAttendance() {
           </p>
         </div>
 
-        <button 
-          className="btn btn-primary"
-          onClick={handleOpenAddModal}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-        >
-          <Plus size={16} />
-          <span>Add Routine Slot</span>
-        </button>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              handleResetBulkRoutineModal();
+              setIsBulkRoutineModalOpen(true);
+            }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px' }}
+          >
+            <Upload size={16} />
+            <span>Bulk CSV / Excel Upload</span>
+          </button>
+          <button 
+            className="btn btn-primary"
+            onClick={handleOpenAddModal}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+          >
+            <Plus size={16} />
+            <span>Add Routine Slot</span>
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -1879,6 +1951,248 @@ export default function RoutineAttendance() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== BULK ROUTINE EXCEL / CSV IMPORT MODAL ==================== */}
+      {isBulkRoutineModalOpen && (
+        <div 
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: '20px'
+          }}
+          onClick={() => { setIsBulkRoutineModalOpen(false); handleResetBulkRoutineModal(); }}
+        >
+          <div 
+            className="glass-panel"
+            style={{
+              width: '100%',
+              maxWidth: '840px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: '28px',
+              borderRadius: '16px',
+              background: 'var(--bg-primary)',
+              border: '1px solid var(--border-color-light)'
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FileSpreadsheet color="var(--accent-success)" /> Bulk Class Routine Excel / CSV Upload
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  Upload an Excel (.xlsx / .xls) or CSV timetable sheet to schedule multiple routine slots directly into the database.
+                </p>
+              </div>
+              <button onClick={() => { setIsBulkRoutineModalOpen(false); handleResetBulkRoutineModal(); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Sample Excel Template Download Bar */}
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '12px 14px',
+              borderRadius: '12px',
+              background: 'var(--bg-secondary)',
+              border: '1px solid var(--border-color)',
+              marginBottom: '14px'
+            }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Includes live DB Courses, Faculty Instructors & Active Batches guide sheet.
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '7px 14px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '6px', borderColor: 'rgba(16, 185, 129, 0.35)', color: 'var(--accent-success)' }}
+                onClick={() => downloadRoutineTemplate({ courses, faculty, batches })}
+              >
+                <Download size={15} />
+                Download Routine Sample (.xlsx)
+              </button>
+            </div>
+
+            {/* Expected Columns Strip */}
+            <div style={{
+              fontSize: '0.78rem',
+              color: 'var(--text-secondary)',
+              marginBottom: '14px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: 'rgba(14, 165, 233, 0.08)',
+              border: '1px solid rgba(56, 189, 248, 0.2)'
+            }}>
+              <strong style={{ color: 'var(--accent-secondary)' }}>Expected Columns: </strong>
+              Day of Week, Time Slot, Course, Faculty Instructor, Classroom / Room, Batch, Section
+            </div>
+
+            {bulkRoutineError && (
+              <div style={{
+                padding: '10px 14px',
+                borderRadius: '8px',
+                background: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#F87171',
+                fontSize: '0.84rem',
+                marginBottom: '14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}>
+                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                <span>{bulkRoutineError}</span>
+              </div>
+            )}
+
+            <input
+              ref={bulkRoutineFileRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleBulkRoutineFileSelected(file);
+              }}
+            />
+
+            {!bulkRoutineParsed ? (
+              <div 
+                style={{
+                  border: `2px dashed ${isBulkRoutineDragActive ? 'var(--accent-primary)' : 'var(--border-color-light)'}`,
+                  borderRadius: '12px',
+                  padding: '36px 20px',
+                  textAlign: 'center',
+                  background: isBulkRoutineDragActive ? 'rgba(14, 165, 233, 0.1)' : 'var(--bg-secondary)',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+                onClick={() => bulkRoutineFileRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setIsBulkRoutineDragActive(true); }}
+                onDragLeave={() => setIsBulkRoutineDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsBulkRoutineDragActive(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleBulkRoutineFileSelected(file);
+                }}
+              >
+                <Upload size={34} color="var(--accent-primary)" style={{ margin: '0 auto 12px' }} />
+                <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>
+                  Click or drop your Class Routine Excel / CSV file here
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Supports .xlsx, .xls, .csv • Checks duplicate slots, missing fields, and Room / Instructor clashes
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div 
+                  style={{
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    background: bulkRoutineParsed.validRows.length > 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                    border: `1px solid ${bulkRoutineParsed.validRows.length > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    marginBottom: '14px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <CheckCircle2 size={18} color={bulkRoutineParsed.validRows.length > 0 ? 'var(--accent-success)' : '#F87171'} />
+                    <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>
+                      {bulkRoutineParsed.fileName} — {bulkRoutineParsed.validRows.length} Ready
+                      {bulkRoutineParsed.conflictRows.length > 0 ? ` (${bulkRoutineParsed.conflictRows.length} Clash Warning)` : ''}
+                      {bulkRoutineParsed.invalidRows.length > 0 ? ` / ${bulkRoutineParsed.invalidRows.length} Invalid` : ''}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                    onClick={() => bulkRoutineFileRef.current?.click()}
+                  >
+                    Choose Another File
+                  </button>
+                </div>
+
+                <div style={{ overflowX: 'auto', maxHeight: '290px', overflowY: 'auto', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-color)', padding: '8px' }}>
+                  <table style={{ width: '100%', fontSize: '0.78rem', textAlign: 'left', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)' }}>
+                        <th style={{ padding: '8px' }}>Row</th>
+                        <th style={{ padding: '8px' }}>Day & Time</th>
+                        <th style={{ padding: '8px' }}>Course</th>
+                        <th style={{ padding: '8px' }}>Instructor</th>
+                        <th style={{ padding: '8px' }}>Room</th>
+                        <th style={{ padding: '8px' }}>Batch</th>
+                        <th style={{ padding: '8px' }}>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bulkRoutineParsed.parsedRows.map((row) => (
+                        <tr key={row.rowNum} style={{ borderBottom: '1px solid var(--border-color)', opacity: row.isValid ? 1 : 0.78 }}>
+                          <td style={{ padding: '7px 8px', color: 'var(--text-muted)' }}>#{row.rowNum}</td>
+                          <td style={{ padding: '7px 8px', whiteSpace: 'nowrap' }}>
+                            <strong>{row.day || '—'}</strong>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{row.time || '—'}</div>
+                          </td>
+                          <td style={{ padding: '7px 8px', fontWeight: 600 }}>{row.course || '—'}</td>
+                          <td style={{ padding: '7px 8px' }}>{row.teacher || '—'}</td>
+                          <td style={{ padding: '7px 8px', whiteSpace: 'nowrap' }}>{row.room || '—'}</td>
+                          <td style={{ padding: '7px 8px', whiteSpace: 'nowrap' }}>{row.batch || '—'}</td>
+                          <td style={{ padding: '7px 8px', whiteSpace: 'nowrap' }}>
+                            {!row.isValid ? (
+                              <span className="badge badge-danger" title={row.errors.join(', ')}>
+                                {row.errors[0]}
+                              </span>
+                            ) : row.hasConflict ? (
+                              <span className="badge badge-warning" title={row.clashReason}>
+                                Clash Warning
+                              </span>
+                            ) : (
+                              <span className="badge badge-success">Ready</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => { setIsBulkRoutineModalOpen(false); handleResetBulkRoutineModal(); }} disabled={isBulkRoutineImporting}>
+                Cancel
+              </button>
+              <button 
+                type="button" 
+                className="btn btn-primary"
+                disabled={!bulkRoutineParsed?.validRows?.length || isBulkRoutineImporting}
+                onClick={handleCommitBulkRoutineImport}
+              >
+                {isBulkRoutineImporting
+                  ? 'Saving Routine Slots to DB...'
+                  : `Import ${bulkRoutineParsed?.validRows?.length || 0} Valid Routine Slot(s)`}
+              </button>
+            </div>
           </div>
         </div>
       )}

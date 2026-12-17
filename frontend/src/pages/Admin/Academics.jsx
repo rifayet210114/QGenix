@@ -60,7 +60,9 @@ export default function Academics() {
   };
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isSubmittingItem, setIsSubmittingItem] = useState(false);
   const [notification, setNotification] = useState('');
+  const [notificationType, setNotificationType] = useState('success');
 
   // Editing & Archiving Modals State
   const [editingDept, setEditingDept] = useState(null);
@@ -72,10 +74,10 @@ export default function Academics() {
   const [archivingAction, setArchivingAction] = useState('advance'); // 'advance' or 'graduate'
   const [isArchivingSubmitting, setIsArchivingSubmitting] = useState(false);
 
-  // Forms state for adding new items
-  const [deptForm, setDeptForm] = useState({ code: '', name: '', hod: '', facultyCount: 20, studentCount: 500 });
+  // Forms state for adding new items (zero demo counts — always DB-driven)
+  const [deptForm, setDeptForm] = useState({ code: '', name: '', hod: '', facultyCount: 0, studentCount: 0 });
   const [courseForm, setCourseForm] = useState({ code: '', title: '', credits: 3.0, dept: 'CSE' });
-  const [batchForm, setBatchForm] = useState({ name: '', dept: 'CSE', semester: '1st Semester', sections: 'A, B', studentCount: 120 });
+  const [batchForm, setBatchForm] = useState({ name: '', dept: 'CSE', semester: '1st Semester', sections: 'A, B', studentCount: 0 });
   const [allocForm, setAllocForm] = useState({ courseCode: '', courseName: '', teacher: '', batch: '', section: 'Sec A', weeklyDays: 'Sun, Tue' });
 
   // Open Add Item modal with freshly synced defaults based on current catalog and faculty
@@ -128,43 +130,89 @@ export default function Academics() {
     return dept.facultyCount ?? 0;
   };
 
-  // Calculate dynamic real count of enrolled students in a batch
+  // Calculate dynamic real count of enrolled students in a batch (department-scoped + exact batch token)
   const getBatchStudentCount = (b) => {
-    if (Array.isArray(students) && students.length > 0) {
+    if (Array.isArray(students) && (isDbConnected || students.length > 0)) {
+      const normalizeToken = (val) =>
+        (val || '').toLowerCase().trim().replace(/^batch\s+/, '').split('-')[0].trim();
+
       const bName = (b.name || '').toLowerCase().trim();
-      const bYear = bName.replace('batch', '').split('-')[0].trim();
+      const bToken = normalizeToken(b.name);
+      const bDept = (b.dept || b.department || '').toLowerCase().trim();
+      const matchedDept = (departments || []).find(
+        d => (d.code || '').toLowerCase().trim() === bDept || (d.name || '').toLowerCase().trim() === bDept
+      );
+      const allowedDepts = new Set(
+        [bDept, (matchedDept?.code || '').toLowerCase().trim(), (matchedDept?.name || '').toLowerCase().trim()].filter(Boolean)
+      );
+
       return students.filter(s => {
+        const sDept = (s.dept || s.department || '').toLowerCase().trim();
+        if (allowedDepts.size > 0 && !allowedDepts.has(sDept)) return false;
         const sBatch = (s.batch || '').toLowerCase().trim();
-        return sBatch === bName || (bYear && sBatch.includes(bYear));
+        const sToken = normalizeToken(s.batch);
+        return sBatch === bName || (bToken && sToken && sToken === bToken);
       }).length;
     }
     return b.studentCount ?? 0;
   };
 
   // Toast feedback helper
-  const triggerToast = (msg) => {
+  const triggerToast = (msg, type = 'success') => {
+    setNotificationType(type);
     setNotification(msg);
-    setTimeout(() => setNotification(''), 3000);
+    setTimeout(() => setNotification(''), 3500);
   };
 
+  // Dynamic department code options (synced from DB departments)
+  const departmentOptions = Array.from(new Set([
+    ...(departments || []).map(d => (d.code || d.name || '').trim()).filter(Boolean),
+    'CSE', 'EEE', 'BBA', 'CE'
+  ]));
+
   // Submit Add New Item
-  const handleAddNewItem = (e) => {
+  const handleAddNewItem = async (e) => {
     e.preventDefault();
+    if (isSubmittingItem) return;
     if (activeTab === 'departments') {
-      addDepartment({ ...deptForm, established: '2026' });
-      triggerToast(`Registered department: ${deptForm.name}`);
-      setDeptForm({ code: '', name: '', hod: '', facultyCount: 20, studentCount: 500 });
+      setIsSubmittingItem(true);
+      try {
+        const res = await addDepartment({ ...deptForm, established: '2026' });
+        if (!res?.ok) {
+          triggerToast(res?.error || 'Failed to register department in database.', 'error');
+          return;
+        }
+        setSearchQuery('');
+        triggerToast(`Registered department: ${res.data?.name || deptForm.name}`);
+        setDeptForm({ code: '', name: '', hod: '', facultyCount: 0, studentCount: 0 });
+        setIsAddModalOpen(false);
+      } finally {
+        setIsSubmittingItem(false);
+      }
+      return;
     } else if (activeTab === 'courses') {
       addCourse({ ...courseForm, credits: parseFloat(courseForm.credits) || 3.0 });
       triggerToast(`Registered course: ${courseForm.code} - ${courseForm.title}`);
-      setCourseForm({ code: '', title: '', credits: 3.0, dept: 'CSE' });
+      setCourseForm({ code: '', title: '', credits: 3.0, dept: departmentOptions[0] || 'CSE' });
     } else if (activeTab === 'batches') {
       const parsedSections = batchForm.sections
         ? batchForm.sections.split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
         : ['A', 'B'];
-      addBatch({ ...batchForm, sections: parsedSections, status: 'Active' });
-      triggerToast(`Created batch cohort: ${batchForm.name} (${parsedSections.join(', ')})`);
-      setBatchForm({ name: '', dept: 'CSE', semester: '1st Semester', sections: 'A, B', studentCount: 120 });
+      setIsSubmittingItem(true);
+      try {
+        const res = await addBatch({ ...batchForm, sections: parsedSections, studentCount: 0, status: 'Active' });
+        if (!res?.ok) {
+          triggerToast(res?.error || 'Failed to create batch in database.', 'error');
+          return;
+        }
+        setSearchQuery('');
+        triggerToast(`Created batch cohort: ${res.data?.name || batchForm.name} (${parsedSections.join(', ')})`);
+        setBatchForm({ name: '', dept: departmentOptions[0] || 'CSE', semester: '1st Semester', sections: 'A, B', studentCount: 0 });
+        setIsAddModalOpen(false);
+      } finally {
+        setIsSubmittingItem(false);
+      }
+      return;
     } else if (activeTab === 'allocation') {
       const matchedCourse = courses.find(c => c.code === allocForm.courseCode);
       const cName = matchedCourse ? matchedCourse.title : (allocForm.courseName || allocForm.courseCode);
@@ -199,7 +247,7 @@ export default function Academics() {
             right: '24px',
             zIndex: 9999,
             padding: '12px 20px',
-            background: 'rgba(16, 185, 129, 0.95)',
+            background: notificationType === 'error' ? 'rgba(239, 68, 68, 0.95)' : 'rgba(16, 185, 129, 0.95)',
             color: '#fff',
             borderRadius: '10px',
             display: 'flex',
@@ -382,8 +430,12 @@ export default function Academics() {
                                 itemType: 'Department',
                                 warningText: 'This will remove the department record. Associated batches and course programs will lose their department classification.',
                                 confirmBtnText: 'Remove Department',
-                                onConfirm: () => {
-                                  deleteDepartment(dept.id);
+                                onConfirm: async () => {
+                                  const res = await deleteDepartment(dept.id);
+                                  if (!res?.ok) {
+                                    triggerToast(res?.error || `Failed to remove department ${dept.name}`, 'error');
+                                    return;
+                                  }
                                   triggerToast(`Removed department ${dept.name}`);
                                 }
                               });
@@ -726,17 +778,21 @@ export default function Academics() {
               <button onClick={() => setEditingDept(null)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={20} /></button>
             </div>
             <form 
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                editDepartment(editingDept.id, {
+                const res = await editDepartment(editingDept.id, {
                   name: editingDept.name,
                   code: editingDept.code,
                   hod: editingDept.hod,
                   facultyCount: parseInt(editingDept.facultyCount) || 0,
                   studentCount: parseInt(editingDept.studentCount) || 0
                 });
+                if (!res?.ok) {
+                  triggerToast(res?.error || `Failed to update department ${editingDept.code}`, 'error');
+                  return;
+                }
                 setEditingDept(null);
-                triggerToast(`Updated department ${editingDept.code}`);
+                triggerToast(`Updated department ${res.data?.code || editingDept.code}`);
               }} 
               style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
             >
@@ -746,7 +802,7 @@ export default function Academics() {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Department Code</label>
-                <input required type="text" className="input-field" value={editingDept.code} onChange={e => setEditingDept({ ...editingDept, code: e.target.value })} style={{ width: '100%' }} />
+                <input required type="text" maxLength={20} className="input-field" value={editingDept.code} onChange={e => setEditingDept({ ...editingDept, code: e.target.value.toUpperCase() })} style={{ width: '100%' }} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Head of Department (HoD)</label>
@@ -1072,11 +1128,9 @@ export default function Academics() {
                   onChange={e => setEditingCourse({ ...editingCourse, dept: e.target.value, department: e.target.value })} 
                   style={{ width: '100%' }}
                 >
-                  <option value="CSE">CSE</option>
-                  <option value="EEE">EEE</option>
-                  <option value="BBA">BBA</option>
-                  <option value="CE">CE</option>
-                  <option value="ENG">ENG</option>
+                  {departmentOptions.map(code => (
+                    <option key={code} value={code}>{code}</option>
+                  ))}
                 </select>
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
@@ -1287,7 +1341,7 @@ export default function Academics() {
                 <>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Department Code</label>
-                    <input required type="text" className="input-field" placeholder="e.g. MECH" value={deptForm.code} onChange={e => setDeptForm({ ...deptForm, code: e.target.value })} style={{ width: '100%' }} />
+                    <input required type="text" maxLength={20} className="input-field" placeholder="e.g. MECH" value={deptForm.code} onChange={e => setDeptForm({ ...deptForm, code: e.target.value.toUpperCase() })} style={{ width: '100%' }} />
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Department Full Name</label>
@@ -1320,10 +1374,9 @@ export default function Academics() {
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Department</label>
                       <select className="input-field" value={courseForm.dept} onChange={e => setCourseForm({ ...courseForm, dept: e.target.value })} style={{ width: '100%' }}>
-                        <option>CSE</option>
-                        <option>EEE</option>
-                        <option>BBA</option>
-                        <option>CE</option>
+                        {departmentOptions.map(code => (
+                          <option key={code} value={code}>{code}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -1340,9 +1393,9 @@ export default function Academics() {
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Department</label>
                       <select className="input-field" value={batchForm.dept} onChange={e => setBatchForm({ ...batchForm, dept: e.target.value })} style={{ width: '100%' }}>
-                        <option>CSE</option>
-                        <option>EEE</option>
-                        <option>BBA</option>
+                        {departmentOptions.map(code => (
+                          <option key={code} value={code}>{code}</option>
+                        ))}
                       </select>
                     </div>
                     <div>
@@ -1459,8 +1512,8 @@ export default function Academics() {
               )}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setIsAddModalOpen(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save Details</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setIsAddModalOpen(false)} disabled={isSubmittingItem}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={isSubmittingItem}>{isSubmittingItem ? 'Saving...' : 'Save Details'}</button>
               </div>
             </form>
           </div>

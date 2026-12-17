@@ -511,22 +511,20 @@ export default function PremiumMembers() {
 
         {/* Member Table */}
         <div className="table-responsive-container" style={{ marginTop: '12px' }}>
-          <table className="custom-dashboard-table">
+          <table className="custom-dashboard-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                <th>Member Information</th>
-                <th>Subscription Tier & Tag</th>
-                <th>Purchase Date</th>
-                <th>Expires On (Meyad Sesh)</th>
-                <th>Amount Paid</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th style={{ padding: '12px 14px' }}>Member</th>
+                <th style={{ padding: '12px 14px' }}>Subscription Plan</th>
+                <th style={{ padding: '12px 14px' }}>Validity</th>
+                <th style={{ padding: '12px 14px' }}>Amount</th>
+                <th style={{ padding: '12px 14px', textAlign: 'right' }}>Status</th>
               </tr>
             </thead>
             <tbody>
               {filteredMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)' }}>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)' }}>
                     <AlertCircle size={28} style={{ margin: '0 auto 8px auto', opacity: 0.5 }} />
                     <p style={{ margin: 0, fontSize: '0.85rem' }}>No premium members found matching your search filters.</p>
                   </td>
@@ -541,16 +539,15 @@ export default function PremiumMembers() {
                     <tr 
                       key={member.id} 
                       onClick={() => setSelectedMember(member)}
-                      className="hover-lift"
                       style={{ cursor: 'pointer', transition: 'background 0.2s ease' }}
                       title="Click to view detailed subscription profile"
                     >
                       {/* Member Info */}
-                      <td>
+                      <td style={{ padding: '14px', verticalAlign: 'middle' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <div style={{
-                            width: '38px',
-                            height: '38px',
+                            width: '36px',
+                            height: '36px',
                             borderRadius: '10px',
                             background: member.avatarGradient,
                             display: 'flex',
@@ -558,72 +555,63 @@ export default function PremiumMembers() {
                             justifyContent: 'center',
                             color: 'white',
                             fontWeight: 800,
-                            fontSize: '0.85rem',
+                            fontSize: '0.82rem',
                             flexShrink: 0,
                             boxShadow: '0 2px 10px rgba(0,0,0,0.2)'
                           }}>
                             {member.avatarInitials}
                           </div>
-                          <div>
-                            <div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)', lineHeight: 1.3 }}>
                               {member.name}
                             </div>
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '2px', whiteSpace: 'nowrap' }}>
                               {member.email} • <span style={{ color: 'var(--text-secondary)' }}>{member.id}</span>
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Premium Tag */}
-                      <td>
+                      {/* Subscription Plan */}
+                      <td style={{ padding: '14px', verticalAlign: 'middle' }}>
                         <div style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '6px',
-                          padding: '5px 12px',
+                          gap: '5px',
+                          padding: '4px 10px',
                           borderRadius: '20px',
+                          whiteSpace: 'nowrap',
                           background: member.planLevel.includes('Enterprise') 
-                            ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(239, 68, 68, 0.15))'
+                            ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(239, 68, 68, 0.14))'
                             : member.planLevel.includes('Lifetime')
-                            ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(59, 130, 246, 0.15))'
-                            : 'linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(59, 130, 246, 0.15))',
+                            ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(59, 130, 246, 0.14))'
+                            : 'linear-gradient(135deg, rgba(14, 165, 233, 0.18), rgba(139, 92, 246, 0.15))',
                           border: member.planLevel.includes('Enterprise') 
-                            ? '1px solid rgba(245, 158, 11, 0.4)'
-                            : '1px solid rgba(139, 92, 246, 0.4)',
-                          boxShadow: '0 0 10px rgba(139, 92, 246, 0.12)'
+                            ? '1px solid rgba(245, 158, 11, 0.35)'
+                            : '1px solid rgba(56, 189, 248, 0.32)'
                         }}>
-                          <span style={{ fontSize: '0.78rem', fontWeight: 800, color: member.planLevel.includes('Enterprise') ? '#FBBF24' : '#C084FC' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: member.planLevel.includes('Enterprise') ? '#FBBF24' : '#38BDF8' }}>
                             {member.planTag}
                           </span>
                         </div>
-                        <span style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                        <span style={{ display: 'block', fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '4px', whiteSpace: 'nowrap' }}>
                           {member.billingCycle}
                         </span>
                       </td>
 
-                      {/* Purchase Date */}
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                          <Calendar size={13} style={{ color: 'var(--accent-secondary)' }} />
+                      {/* Validity (Purchase -> Expiry + Remaining) */}
+                      <td style={{ padding: '14px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', fontWeight: 600, color: isExpired ? '#EF4444' : isExpSoon ? '#F59E0B' : 'var(--text-primary)' }}>
+                          <Calendar size={13} style={{ color: 'var(--accent-secondary)', flexShrink: 0 }} />
                           <span>{member.purchaseDate}</span>
-                        </div>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                          Verified Purchase
-                        </span>
-                      </td>
-
-                      {/* Expiry Date */}
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 700, color: isExpired ? '#EF4444' : isExpSoon ? '#F59E0B' : 'var(--text-primary)' }}>
-                          <Clock size={13} style={{ color: isExpired ? '#EF4444' : isExpSoon ? '#F59E0B' : '#10B981' }} />
-                          <span>{member.expiryDate.startsWith('2099') ? 'Lifetime Pass' : member.expiryDate}</span>
+                          <span style={{ color: 'var(--text-muted)' }}>→</span>
+                          <span>{member.expiryDate.startsWith('2099') ? 'Lifetime' : member.expiryDate}</span>
                         </div>
                         <span style={{
                           display: 'inline-block',
                           fontSize: '0.68rem',
                           fontWeight: 700,
-                          marginTop: '3px',
+                          marginTop: '4px',
                           color: isExpired ? '#EF4444' : isExpSoon ? '#F59E0B' : '#10B981',
                           background: isExpired ? 'rgba(239, 68, 68, 0.1)' : isExpSoon ? 'rgba(245, 158, 11, 0.1)' : 'rgba(16, 185, 129, 0.1)',
                           padding: '2px 8px',
@@ -634,41 +622,27 @@ export default function PremiumMembers() {
                       </td>
 
                       {/* Amount Paid */}
-                      <td>
-                        <span style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                      <td style={{ padding: '14px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-primary)' }}>
                           {member.price}
                         </span>
-                        <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                        <span style={{ display: 'block', fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                           {member.paymentMethod.split(' ')[0]}
                         </span>
                       </td>
 
                       {/* Status */}
-                      <td>
-                        <span className={`badge ${
-                          member.status === 'Active' ? 'badge-success' :
-                          member.status === 'Expiring Soon' ? 'badge-warning' : 'badge-danger'
-                        }`}>
+                      <td style={{ padding: '14px', verticalAlign: 'middle', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <span
+                          className={`badge ${
+                            member.status === 'Active' ? 'badge-success' :
+                            member.status === 'Expiring Soon' ? 'badge-warning' : 'badge-danger'
+                          }`}
+                          style={{ whiteSpace: 'nowrap' }}
+                        >
                           {member.status}
                         </span>
                       </td>
-
-                      {/* Actions */}
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedMember(member);
-                          }}
-                          className="btn btn-secondary"
-                          style={{ padding: '6px 12px', fontSize: '0.74rem', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                        >
-                          <span>Details</span>
-                          <ChevronRight size={13} />
-                        </button>
-                      </td>
-
                     </tr>
                   );
                 })

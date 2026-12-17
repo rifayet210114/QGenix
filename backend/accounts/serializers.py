@@ -268,8 +268,22 @@ class DepartmentSerializer(serializers.ModelSerializer):
         model = Department
         fields = '__all__'
 
-    def get_status(self, obj):
-        return obj.computed_status
+    def validate_code(self, value):
+        code = (value or '').strip().upper()
+        if not code:
+            raise serializers.ValidationError('Department code is required.')
+        qs = Department.objects.filter(code__iexact=code)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError(f'Department with code "{code}" already exists.')
+        return code
+
+    def validate_name(self, value):
+        name = (value or '').strip()
+        if not name:
+            raise serializers.ValidationError('Department name is required.')
+        return name
 
 class CourseSerializer(serializers.ModelSerializer):
     class Meta:

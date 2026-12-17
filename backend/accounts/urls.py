@@ -12,6 +12,8 @@ from .views import (
     CurrentUserView, 
     ChangePasswordView,
     AdminUserViewSet, 
+    BulkCreateUsersView,
+    BulkCreateRoutinesView,
     StudentRegistrationView,
     DashboardStatsView,
     CourseViewSet,
@@ -120,6 +122,10 @@ urlpatterns = [
     path('change-password/', ChangePasswordView.as_view(), name='change-password'),
     # Current User Profile
     path('me/', CurrentUserView.as_view(), name='auth-me'),
+    # Admin User Bulk Excel/CSV Account Creation
+    path('bulk-create-users/', BulkCreateUsersView.as_view(), name='bulk-create-users'),
+    # Admin Routine Bulk Excel/CSV Timetable Creation
+    path('bulk-create-routines/', BulkCreateRoutinesView.as_view(), name='bulk-create-routines'),
     # Admin User & Academics CRUD routes
     path('', include(router.urls)),
 ]
